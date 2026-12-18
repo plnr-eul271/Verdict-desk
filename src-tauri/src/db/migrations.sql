@@ -113,7 +113,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS laws_fts USING fts5(
 -- sqlite-vec vector table (dimensions configurable at init, default 768 / 384 for local ONNX)
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_laws USING vec0(
     chunk_id TEXT PRIMARY KEY,
-    embedding FLOAT[768]
+    embedding FLOAT[384]
 );
 
 -- 7. Base #2: Reference Letters & Auto-Generated Templates
@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS kb_templates (
 
 CREATE VIRTUAL TABLE IF NOT EXISTS vec_templates USING vec0(
     template_id TEXT PRIMARY KEY,
-    embedding FLOAT[768]
+    embedding FLOAT[384]
 );
 
 -- 8. Supervisor Lessons & Prohibitions (Continuous Learning Loop)

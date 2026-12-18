@@ -1,11 +1,14 @@
 pub mod commands;
 pub mod db;
+pub mod engine;
 pub mod error;
 pub mod llm;
 pub mod models;
 pub mod ocr;
 pub mod parser;
 pub mod pii;
+pub mod pipeline;
+pub mod rag;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,7 +73,17 @@ pub fn run() {
             commands::pii::remove_pii_token,
             commands::pii::unmask_pii,
             commands::pii::get_pii_vault,
-            commands::pii::prepare_outbound_text
+            commands::pii::prepare_outbound_text,
+            commands::rag::hybrid_rag_search,
+            commands::rag::get_rag_stats,
+            commands::deadlines::calculate_deadline,
+            commands::deadlines::save_case_deadline,
+            commands::deadlines::get_case_deadline,
+            commands::deadlines::get_deadline_config,
+            commands::deadlines::save_deadline_config,
+            commands::pipeline::upsert_pipeline_case,
+            commands::pipeline::run_pipeline,
+            commands::pipeline::search_pipeline_rag
         ])
         .run(tauri::generate_context!());
 

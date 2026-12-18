@@ -1,5 +1,8 @@
+pub mod deadlines;
 pub mod ingestion;
 pub mod pii;
+pub mod pipeline;
+pub mod rag;
 pub mod settings;
 
 use tauri::State;

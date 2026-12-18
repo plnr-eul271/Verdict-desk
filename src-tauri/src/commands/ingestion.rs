@@ -449,13 +449,15 @@ pub async fn index_knowledge_folder(
     on_event: Channel<IngestProgressEvent>,
     state: State<'_, DbState>,
     ingestion: State<'_, IngestionState>,
+    llm: State<'_, crate::commands::settings::LlmState>,
 ) -> Result<IndexFolderResult, AppError> {
     let job_id = Uuid::new_v4().to_string();
     let emitter = emitter_from_channel(job_id, request.folder_path.clone(), on_event);
     let db = state.inner().clone();
     let ocr = ingestion.ocr.clone();
     let pii = Arc::clone(&ingestion.pii);
-    match run_folder_index(&db, &ocr, &pii, &request, Some(&emitter)).await {
+    let embeddings = Arc::clone(llm.router.local_embeddings());
+    match run_folder_index(&db, &ocr, &pii, &embeddings, &request, Some(&emitter)).await {
         Ok(result) => Ok(result),
         Err(error) => {
             emitter.emit(IngestStep::Error, 0, 1, error.to_string());

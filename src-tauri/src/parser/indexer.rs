@@ -13,11 +13,17 @@ use walkdir::WalkDir;
 use super::{file_mtime_ms, is_supported_indexable_path, parse_document_file, ProgressEmitter};
 use crate::db::DbState;
 use crate::error::AppError;
+use crate::llm::{LocalEmbeddings, EMBEDDING_DIMENSIONS};
 use crate::models::{
     IndexFailure, IndexFolderRequest, IndexFolderResult, IngestStep, KnowledgeBaseKind,
 };
 use crate::ocr::OcrService;
 use crate::pii::PiiShield;
+use crate::rag::{
+    chunk_legal_text as chunk_legal_document, delete_law_document, delete_template_with_vectors,
+    replace_law_document, replace_template_with_embedding, template_embedding_text,
+    LegalChunkDraft,
+};
 
 const CHUNK_MAX_CHARS: usize = 1_500;
 
@@ -181,22 +187,19 @@ fn upsert_indexed_file(
 }
 
 fn remove_indexed_record(
-    connection: &Connection,
+    connection: &mut Connection,
     base: &str,
     record: &IndexedRecord,
 ) -> Result<(), AppError> {
     match base {
         "laws" => {
             if let Some(doc_name) = record.doc_ref.as_deref() {
-                connection.execute(
-                    "DELETE FROM kb_laws_chunks WHERE doc_name = ?1",
-                    [doc_name],
-                )?;
+                delete_law_document(connection, doc_name)?;
             }
         }
         "templates" => {
             if let Some(template_id) = record.doc_ref.as_deref() {
-                connection.execute("DELETE FROM kb_templates WHERE id = ?1", [template_id])?;
+                delete_template_with_vectors(connection, template_id)?;
             }
         }
         _ => {}
@@ -208,30 +211,7 @@ fn remove_indexed_record(
     Ok(())
 }
 
-fn first_heading_ref(paragraph: &str) -> bool {
-    let trimmed = paragraph.trim_start();
-    trimmed.starts_with("Статья ")
-        || trimmed.starts_with("Статья\t")
-        || trimmed.starts_with("Article ")
-        || trimmed.starts_with("Глава ")
-        || trimmed.starts_with("Раздел ")
-        || trimmed.starts_with("§")
-}
-
-fn extract_article_ref(paragraph: &str) -> Option<String> {
-    let trimmed = paragraph.trim();
-    if !first_heading_ref(trimmed) {
-        return None;
-    }
-    let first_line = trimmed.lines().next().unwrap_or(trimmed).trim();
-    let ref_text: String = first_line.chars().take(120).collect();
-    if ref_text.is_empty() {
-        None
-    } else {
-        Some(ref_text)
-    }
-}
-
+#[cfg(test)]
 fn split_long_paragraph(paragraph: &str, max_chars: usize) -> Vec<String> {
     let char_count = paragraph.chars().count();
     if char_count <= max_chars {
@@ -260,77 +240,29 @@ fn split_long_paragraph(paragraph: &str, max_chars: usize) -> Vec<String> {
 }
 
 pub fn chunk_legal_text(markdown: &str, max_chars: usize) -> Vec<(Option<String>, String)> {
-    let mut chunks: Vec<(Option<String>, String)> = Vec::new();
-    let mut current_ref: Option<String> = None;
-    let mut buffer = String::new();
-
-    let flush = |buffer: &mut String,
-                 current_ref: &Option<String>,
-                 chunks: &mut Vec<(Option<String>, String)>| {
-        let trimmed = buffer.trim();
-        if !trimmed.is_empty() {
-            for piece in split_long_paragraph(trimmed, max_chars) {
-                chunks.push((current_ref.clone(), piece));
-            }
-        }
-        buffer.clear();
-    };
-
-    for paragraph in markdown.split("\n\n") {
-        let trimmed = paragraph.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if let Some(article_ref) = extract_article_ref(trimmed) {
-            flush(&mut buffer, &current_ref, &mut chunks);
-            current_ref = Some(article_ref);
-            buffer.push_str(trimmed);
-        } else {
-            if !buffer.is_empty() {
-                buffer.push_str("\n\n");
-            }
-            buffer.push_str(trimmed);
-        }
-        if buffer.chars().count() >= max_chars {
-            flush(&mut buffer, &current_ref, &mut chunks);
-        }
-    }
-    flush(&mut buffer, &current_ref, &mut chunks);
-    if chunks.is_empty() && !markdown.trim().is_empty() {
-        for piece in split_long_paragraph(markdown.trim(), max_chars) {
-            chunks.push((None, piece));
-        }
-    }
-    chunks
+    chunk_legal_document(markdown, max_chars)
+        .into_iter()
+        .map(|chunk| (chunk.article_ref, chunk.content))
+        .collect()
 }
 
 fn write_law_chunks(
-    connection: &Connection,
+    connection: &mut Connection,
     previous_doc_name: Option<&str>,
     doc_name: &str,
     edition_date: &str,
-    chunks: &[(Option<String>, String)],
+    chunks: &[LegalChunkDraft],
+    embeddings: &[Vec<f32>],
 ) -> Result<u32, AppError> {
-    if let Some(previous) = previous_doc_name {
-        connection.execute(
-            "DELETE FROM kb_laws_chunks WHERE doc_name = ?1",
-            [previous],
-        )?;
-    }
-    connection.execute(
-        "DELETE FROM kb_laws_chunks WHERE doc_name = ?1",
-        [doc_name],
-    )?;
-    let mut written = 0u32;
-    for (article_ref, content) in chunks {
-        let id = Uuid::new_v4().to_string();
-        connection.execute(
-            "INSERT INTO kb_laws_chunks (id, doc_name, article_ref, edition_date, source_url, content) VALUES (?1, ?2, ?3, ?4, NULL, ?5)",
-            params![id, doc_name, article_ref, edition_date, content],
-        )?;
-        written += 1;
-    }
-    Ok(written)
+    replace_law_document(
+        connection,
+        previous_doc_name,
+        doc_name,
+        edition_date,
+        None,
+        chunks,
+        embeddings,
+    )
 }
 
 fn extract_headings(markdown: &str) -> Vec<String> {
@@ -386,54 +318,37 @@ fn trigger_description(markdown: &str, file_name: &str) -> String {
 }
 
 fn write_template(
-    connection: &Connection,
+    connection: &mut Connection,
     previous_template_id: Option<&str>,
     name: &str,
     category: &str,
     markdown: &str,
     triggers: &str,
+    embedding: &[f32],
 ) -> Result<String, AppError> {
     let headings = extract_headings(markdown);
     let placeholders = extract_placeholders(markdown);
     let mandatory_json = json!(headings).to_string();
     let required_vars_json = json!(placeholders).to_string();
-    if let Some(existing_id) = previous_template_id {
-        let updated = connection.execute(
-            "UPDATE kb_templates SET name = ?1, category = ?2, trigger_description = ?3, mandatory_blocks_json = ?4, required_vars_json = ?5, example_anonymized_md = ?6 WHERE id = ?7",
-            params![
-                name,
-                category,
-                triggers,
-                mandatory_json,
-                required_vars_json,
-                markdown,
-                existing_id
-            ],
-        )?;
-        if updated > 0 {
-            return Ok(existing_id.to_string());
-        }
-    }
-    let id = Uuid::new_v4().to_string();
-    connection.execute(
-        "INSERT INTO kb_templates (id, name, category, trigger_description, mandatory_blocks_json, required_vars_json, example_anonymized_md, is_user_approved) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0)",
-        params![
-            id,
-            name,
-            category,
-            triggers,
-            mandatory_json,
-            required_vars_json,
-            markdown
-        ],
-    )?;
-    Ok(id)
+    replace_template_with_embedding(
+        connection,
+        previous_template_id,
+        name,
+        category,
+        triggers,
+        &mandatory_json,
+        &required_vars_json,
+        markdown,
+        false,
+        embedding,
+    )
 }
 
 pub async fn index_knowledge_folder(
     db: &DbState,
     ocr: &OcrService,
     pii: &PiiShield,
+    embeddings: &LocalEmbeddings,
     request: &IndexFolderRequest,
     progress: Option<&ProgressEmitter>,
 ) -> Result<IndexFolderResult, AppError> {
@@ -474,8 +389,8 @@ pub async fn index_knowledge_folder(
         if current_paths.contains(file_path) {
             continue;
         }
-        let connection = db.connection()?;
-        remove_indexed_record(&connection, base_name, record)?;
+        let mut connection = db.connection()?;
+        remove_indexed_record(&mut connection, base_name, record)?;
         removed_files += 1;
     }
 
@@ -550,9 +465,8 @@ pub async fn index_knowledge_folder(
             markdown
         };
 
-        let write_result = (|| -> Result<(u32, u32), AppError> {
-            let connection = db.connection()?;
-            let previous = existing_records.get(&file_path_string);
+        let write_result = async {
+            let previous = existing_records.get(&file_path_string).cloned();
             match request.base {
                 KnowledgeBaseKind::Laws => {
                     let doc_name = metadata
@@ -565,14 +479,40 @@ pub async fn index_knowledge_folder(
                         .clone()
                         .or_else(|| metadata.created_at.clone())
                         .unwrap_or_else(|| Utc::now().to_rfc3339());
-                    let chunks = chunk_legal_text(&stored_markdown, CHUNK_MAX_CHARS);
-                    let previous_doc_ref = previous.and_then(|record| record.doc_ref.as_deref());
+                    let chunks = chunk_legal_document(&stored_markdown, CHUNK_MAX_CHARS);
+                    if chunks.is_empty() {
+                        return Ok((0, 0));
+                    }
+                    let embed_inputs: Vec<String> = chunks
+                        .iter()
+                        .map(|chunk| {
+                            format!(
+                                "{doc_name}\n{}\n{}",
+                                chunk.article_ref.as_deref().unwrap_or(""),
+                                chunk.content
+                            )
+                        })
+                        .collect();
+                    let vectors = embeddings
+                        .embed(&embed_inputs)
+                        .await
+                        .map_err(AppError::from)?;
+                    if vectors.iter().any(|vector| vector.len() != EMBEDDING_DIMENSIONS) {
+                        return Err(AppError::Indexing(format!(
+                            "embedding backend returned vectors with unexpected dimensions (expected {EMBEDDING_DIMENSIONS})"
+                        )));
+                    }
+                    let mut connection = db.connection()?;
+                    let previous_doc_ref = previous
+                        .as_ref()
+                        .and_then(|record| record.doc_ref.as_deref());
                     let written = write_law_chunks(
-                        &connection,
+                        &mut connection,
                         previous_doc_ref,
                         &doc_name,
                         &edition_date,
                         &chunks,
+                        &vectors,
                     )?;
                     upsert_indexed_file(&connection, base_name, file, Some(&doc_name))?;
                     Ok((written, 0))
@@ -591,20 +531,39 @@ pub async fn index_knowledge_folder(
                         .unwrap_or("reference")
                         .to_string();
                     let trigger = trigger_description(&stored_markdown, &file.relative_path);
-                    let previous_template_id = previous.and_then(|record| record.doc_ref.as_deref());
+                    let embed_input =
+                        template_embedding_text(&name, &category, &trigger, &stored_markdown);
+                    let mut vectors = embeddings
+                        .embed(&[embed_input])
+                        .await
+                        .map_err(AppError::from)?;
+                    let vector = vectors.pop().ok_or_else(|| {
+                        AppError::Indexing("embedding backend returned no template vector".to_string())
+                    })?;
+                    if vector.len() != EMBEDDING_DIMENSIONS {
+                        return Err(AppError::Indexing(format!(
+                            "embedding backend returned vector with unexpected dimensions (expected {EMBEDDING_DIMENSIONS})"
+                        )));
+                    }
+                    let mut connection = db.connection()?;
+                    let previous_template_id = previous
+                        .as_ref()
+                        .and_then(|record| record.doc_ref.as_deref());
                     let template_id = write_template(
-                        &connection,
+                        &mut connection,
                         previous_template_id,
                         &name,
                         &category,
                         &stored_markdown,
                         &trigger,
+                        &vector,
                     )?;
                     upsert_indexed_file(&connection, base_name, file, Some(&template_id))?;
                     Ok((0, 1))
                 }
             }
-        })();
+        }
+        .await;
 
         match write_result {
             Ok((chunks, templates)) => {
@@ -707,13 +666,14 @@ mod tests {
         let state = crate::db::initialize(&root.join("db"))?;
         let ocr = OcrService::new(model_dir);
         let pii = PiiShield::from_crypto(PiiCrypto::with_key([21u8; 32]));
+        let embeddings = LocalEmbeddings::new();
         let request = IndexFolderRequest {
             base: KnowledgeBaseKind::Laws,
             folder_path: laws_dir.to_string_lossy().into_owned(),
             mask_pii: true,
         };
 
-        let first = index_knowledge_folder(&state, &ocr, &pii, &request, None).await?;
+        let first = index_knowledge_folder(&state, &ocr, &pii, &embeddings, &request, None).await?;
         assert_eq!(first.total_files, 2);
         assert_eq!(first.indexed_files, 2);
         assert_eq!(first.skipped_files, 0);
@@ -728,9 +688,15 @@ mod tests {
                 |row| row.get(0),
             )?;
             assert!(fts_count >= 1);
+            let vector_count: i64 = connection.query_row(
+                "SELECT COUNT(*) FROM vec_laws",
+                [],
+                |row| row.get(0),
+            )?;
+            assert!(vector_count >= 2);
         }
 
-        let second = index_knowledge_folder(&state, &ocr, &pii, &request, None).await?;
+        let second = index_knowledge_folder(&state, &ocr, &pii, &embeddings, &request, None).await?;
         assert_eq!(second.indexed_files, 0);
         assert_eq!(second.skipped_files, 2);
 
@@ -738,12 +704,12 @@ mod tests {
             laws_dir.join("ecology.txt"),
             "Закон об охране природы\n\nСтатья 1. Общие положения\n\nОбновлённый текст про экологический контроль атмосферного воздуха.",
         )?;
-        let third = index_knowledge_folder(&state, &ocr, &pii, &request, None).await?;
+        let third = index_knowledge_folder(&state, &ocr, &pii, &embeddings, &request, None).await?;
         assert_eq!(third.indexed_files, 1);
         assert_eq!(third.skipped_files, 1);
 
         std::fs::remove_file(laws_dir.join("water.md"))?;
-        let fourth = index_knowledge_folder(&state, &ocr, &pii, &request, None).await?;
+        let fourth = index_knowledge_folder(&state, &ocr, &pii, &embeddings, &request, None).await?;
         assert_eq!(fourth.removed_files, 1);
         {
             let connection = state.connection()?;

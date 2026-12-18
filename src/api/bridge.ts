@@ -3,6 +3,9 @@ import type {
   AiMode,
   ConnectionTestResult,
   DbHealth,
+  DeadlineCalculationRequest,
+  DeadlineCalculationResult,
+  DeadlineConfig,
   FieldPhotoResult,
   IngestDocumentRequest,
   IngestDocumentResult,
@@ -18,14 +21,21 @@ import type {
   PiiScanRequest,
   PiiScanResult,
   PiiVaultEntry,
+  PipelineCaseInfo,
   PipelineProgressEvent,
+  PipelineResult,
+  PipelineRunOptions,
   ProviderConfig,
+  RagSearchRequest,
+  RagSearchResponse,
+  RagStats,
   RemovePiiTokenResult,
   RoleRouteConfig,
   RunOcrRequest,
   TestProviderInput,
   UnmaskRequest,
   UnmaskResult,
+  UpsertPipelineCaseRequest,
   WorkspaceFolderResult,
 } from "../types";
 
@@ -255,9 +265,11 @@ export function streamPipelineProgress(
     const channel = new Channel<PipelineProgressEvent>();
     channel.onmessage = onEvent;
 
-    void invoke<void>("run_pipeline", { caseId, onEvent: channel }).catch((error: unknown) => {
-      onError?.(toError(error));
-    });
+    void invoke<void>("run_pipeline", { caseId, options: null, onEvent: channel }).catch(
+      (error: unknown) => {
+        onError?.(toError(error));
+      },
+    );
 
     return {
       close: () => {
@@ -284,7 +296,7 @@ export function streamPipelineProgress(
     onError?.(new Error("Pipeline progress SSE connection failed"));
   };
 
-  void webInvoke<void>("run_pipeline", { caseId }).catch((error: unknown) => {
+  void webInvoke<void>("run_pipeline", { caseId, options: null }).catch((error: unknown) => {
     source.close();
     onError?.(toError(error));
   });
@@ -294,6 +306,79 @@ export function streamPipelineProgress(
       source.close();
     },
   };
+}
+
+export async function hybridRagSearch(
+  request: RagSearchRequest,
+): Promise<RagSearchResponse> {
+  return invokeCommand<RagSearchResponse>("hybrid_rag_search", { request });
+}
+
+export async function searchPipelineRag(
+  request: RagSearchRequest,
+): Promise<RagSearchResponse> {
+  return invokeCommand<RagSearchResponse>("search_pipeline_rag", { request });
+}
+
+export async function getRagStats(): Promise<RagStats> {
+  return invokeCommand<RagStats>("get_rag_stats");
+}
+
+export async function calculateDeadline(
+  request: DeadlineCalculationRequest,
+): Promise<DeadlineCalculationResult> {
+  return invokeCommand<DeadlineCalculationResult>("calculate_deadline", { request });
+}
+
+export async function saveCaseDeadline(
+  request: DeadlineCalculationRequest,
+): Promise<DeadlineCalculationResult> {
+  return invokeCommand<DeadlineCalculationResult>("save_case_deadline", { request });
+}
+
+export async function getCaseDeadline(
+  caseId: string,
+  today?: string | null,
+): Promise<DeadlineCalculationResult | null> {
+  return invokeCommand<DeadlineCalculationResult | null>("get_case_deadline", {
+    caseId,
+    today: today ?? null,
+  });
+}
+
+export async function getDeadlineConfig(): Promise<DeadlineConfig> {
+  return invokeCommand<DeadlineConfig>("get_deadline_config");
+}
+
+export async function saveDeadlineConfig(
+  config: DeadlineConfig,
+): Promise<DeadlineConfig> {
+  return invokeCommand<DeadlineConfig>("save_deadline_config", { config });
+}
+
+export async function upsertPipelineCase(
+  request: UpsertPipelineCaseRequest,
+): Promise<PipelineCaseInfo> {
+  return invokeCommand<PipelineCaseInfo>("upsert_pipeline_case", { request });
+}
+
+export async function runPipeline(
+  caseId: string,
+  options: PipelineRunOptions | null,
+  onEvent?: (event: PipelineProgressEvent) => void,
+): Promise<PipelineResult> {
+  if (isTauri()) {
+    const channel = new Channel<PipelineProgressEvent>();
+    if (onEvent) {
+      channel.onmessage = onEvent;
+    }
+    return invoke<PipelineResult>("run_pipeline", {
+      caseId,
+      options,
+      onEvent: channel,
+    });
+  }
+  return webInvoke<PipelineResult>("run_pipeline", { caseId, options });
 }
 
 export const bridge = {
@@ -323,4 +408,14 @@ export const bridge = {
   getPiiVault,
   prepareOutboundText,
   streamPipelineProgress,
+  hybridRagSearch,
+  searchPipelineRag,
+  getRagStats,
+  calculateDeadline,
+  saveCaseDeadline,
+  getCaseDeadline,
+  getDeadlineConfig,
+  saveDeadlineConfig,
+  upsertPipelineCase,
+  runPipeline,
 };

@@ -27,9 +27,12 @@ export type PipelineStep =
   | "ocr"
   | "pii_scan"
   | "triage"
+  | "hybrid_rag"
   | "executor"
   | "stylizer"
+  | "fact_check"
   | "judge"
+  | "unmask"
   | "export"
   | "done"
   | "error";
@@ -150,12 +153,19 @@ export interface WebCheck {
   sourceUrl: string;
 }
 
+export interface JudgeIssue {
+  severity: string;
+  message: string;
+  citation?: string;
+}
+
 export interface JudgeVerdict {
   status: JudgeStatus;
   criticalErrors: string[];
   styleWarnings: string[];
   deterministicChecksPassed: boolean;
   webChecks: WebCheck[];
+  issues: JudgeIssue[];
 }
 
 export interface PipelineProgressEvent {
@@ -165,6 +175,8 @@ export interface PipelineProgressEvent {
   elapsedMs: number;
   message: string;
   streamChunk?: string;
+  tokensUsed?: number;
+  estimatedCostUsd?: number;
 }
 
 export interface DbHealth {
@@ -359,4 +371,196 @@ export interface OcrStatus {
   modelDir: string;
   modelsAvailable: boolean;
   tesseractAvailable: boolean;
+}
+
+export interface RagSearchRequest {
+  query: string;
+  topK?: number | null;
+  includeLaws?: boolean | null;
+  includeTemplates?: boolean | null;
+  category?: string | null;
+}
+
+export interface RagChunk {
+  chunkId: string;
+  docName: string;
+  articleRef: string;
+  editionDate: string | null;
+  sourceUrl: string | null;
+  sourceFile: string;
+  content: string;
+  score: number;
+  ftsRank: number | null;
+  vecRank: number | null;
+  vectorDistance: number | null;
+}
+
+export interface RagCitation {
+  chunkId: string;
+  docName: string;
+  articleRef: string;
+  sourceFile: string;
+  editionDate?: string | null;
+  sourceUrl?: string | null;
+  quote: string;
+}
+
+export interface TemplateHit {
+  templateId: string;
+  name: string;
+  category: string;
+  triggerDescription: string;
+  exampleMd: string;
+  sourceFile?: string | null;
+  isUserApproved: boolean;
+  score: number;
+}
+
+export interface RagSearchResponse {
+  query: string;
+  laws: RagChunk[];
+  citations: RagCitation[];
+  templates: TemplateHit[];
+  elapsedMs: number;
+}
+
+export interface RagStats {
+  lawsChunks: number;
+  lawsVectors: number;
+  templates: number;
+  templateVectors: number;
+  embeddingDimensions: number;
+}
+
+export type DeadlineCountingMode = "calendar" | "working_days";
+
+export interface DeadlineWindowConfig {
+  days: number;
+  counting: DeadlineCountingMode;
+  rollover: boolean;
+}
+
+export interface DeadlineRules {
+  citizenAppeal: DeadlineWindowConfig;
+  prosecutor: DeadlineWindowConfig;
+  court: DeadlineWindowConfig;
+  parliamentary: DeadlineWindowConfig;
+  warningThresholdDays: number;
+  limitationYears: number;
+}
+
+export interface DeadlineConfig {
+  rules: DeadlineRules;
+  extraHolidays: string[];
+  workingWeekends: string[];
+}
+
+export type InquiryKind =
+  | "citizen_appeal"
+  | "prosecutor"
+  | "court"
+  | "parliamentary";
+
+export type DeadlineStatus = "on_track" | "warning" | "overdue" | "expired";
+
+export interface LimitationResult {
+  offenseDate: string;
+  limitationDate: string;
+  today: string;
+  daysRemaining: number;
+  expired: boolean;
+  warningThresholdDays: number;
+  limitationWarning?: string | null;
+  injectDirective: boolean;
+}
+
+export interface DeadlineCalculationRequest {
+  caseId?: string | null;
+  registrationDate?: string | null;
+  headerText?: string | null;
+  offenseDate?: string | null;
+  today?: string | null;
+  config?: DeadlineConfig | null;
+}
+
+export interface DeadlineCalculationResult {
+  caseId?: string | null;
+  inquiryKind: InquiryKind;
+  deadlineBasis: string;
+  registrationDate: string;
+  deadlineDate: string;
+  windowDays: number;
+  countingMode: DeadlineCountingMode;
+  rolloverApplied: boolean;
+  shiftedFrom?: string | null;
+  shiftDays: number;
+  today: string;
+  daysRemaining: number;
+  deadlineStatus: DeadlineStatus;
+  limitation?: LimitationResult | null;
+  limitationWarning?: string | null;
+  persisted: boolean;
+}
+
+export interface FactCheckIssue {
+  code: string;
+  severity: string;
+  message: string;
+  detail: string;
+}
+
+export interface FactCheckResult {
+  passed: boolean;
+  checkedFacts: number;
+  criticalErrors: string[];
+  issues: FactCheckIssue[];
+}
+
+export interface PipelineRunOptions {
+  enableStylizer?: boolean;
+  useWebSearch?: boolean;
+  maxIterations?: number | null;
+  tone?: string | null;
+  theses?: string[];
+  hiddenQuestions?: HiddenQuestion[];
+  registrationDate?: string | null;
+  offenseDate?: string | null;
+  today?: string | null;
+}
+
+export interface UpsertPipelineCaseRequest {
+  caseId?: string | null;
+  title: string;
+  sourceMd: string;
+  category?: string | null;
+  tone?: string | null;
+  registrationDate?: string | null;
+  offenseDate?: string | null;
+}
+
+export interface PipelineCaseInfo {
+  caseId: string;
+  title: string;
+  category: string;
+  created: boolean;
+  deadline?: DeadlineCalculationResult | null;
+}
+
+export interface PipelineResult {
+  caseId: string;
+  iterations: number;
+  maskedSourceMd: string;
+  initialDraftMd?: string | null;
+  finalLetterMaskedMd: string;
+  finalLetterMd: string;
+  citations: RagCitation[];
+  templates: TemplateHit[];
+  deadline?: DeadlineCalculationResult | null;
+  factCheck: FactCheckResult;
+  judgeVerdict: JudgeVerdict;
+  piiRedactedCount: number;
+  unresolvedTokens: string[];
+  tokensUsed: number;
+  estimatedCostUsd: number;
+  elapsedMs: number;
 }

@@ -59,16 +59,19 @@ pub enum JudgeStatus {
     Reject,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum PipelineStep {
     Parsing,
     Ocr,
     PiiScan,
     Triage,
+    HybridRag,
     Executor,
     Stylizer,
+    FactCheck,
     Judge,
+    Unmask,
     Export,
     Done,
     Error,
@@ -237,15 +240,26 @@ pub struct WebCheck {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct JudgeIssue {
+    pub severity: String,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub citation: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct JudgeVerdict {
     pub status: JudgeStatus,
     pub critical_errors: Vec<String>,
     pub style_warnings: Vec<String>,
     pub deterministic_checks_passed: bool,
     pub web_checks: Vec<WebCheck>,
+    #[serde(default)]
+    pub issues: Vec<JudgeIssue>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PipelineProgressEvent {
     pub case_id: String,
@@ -255,6 +269,10 @@ pub struct PipelineProgressEvent {
     pub message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream_chunk: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_used: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_cost_usd: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -525,4 +543,300 @@ pub struct OcrStatus {
     pub model_dir: String,
     pub models_available: bool,
     pub tesseract_available: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RagSearchRequest {
+    pub query: String,
+    #[serde(default)]
+    pub top_k: Option<usize>,
+    #[serde(default)]
+    pub include_laws: Option<bool>,
+    #[serde(default)]
+    pub include_templates: Option<bool>,
+    #[serde(default)]
+    pub category: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RagChunk {
+    pub chunk_id: String,
+    pub doc_name: String,
+    pub article_ref: String,
+    pub edition_date: Option<String>,
+    pub source_url: Option<String>,
+    pub source_file: String,
+    pub content: String,
+    pub score: f64,
+    pub fts_rank: Option<u32>,
+    pub vec_rank: Option<u32>,
+    pub vector_distance: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RagCitation {
+    pub chunk_id: String,
+    pub doc_name: String,
+    pub article_ref: String,
+    pub source_file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edition_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
+    pub quote: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateHit {
+    pub template_id: String,
+    pub name: String,
+    pub category: String,
+    pub trigger_description: String,
+    pub example_md: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_file: Option<String>,
+    pub is_user_approved: bool,
+    pub score: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RagSearchResponse {
+    pub query: String,
+    pub laws: Vec<RagChunk>,
+    pub citations: Vec<RagCitation>,
+    pub templates: Vec<TemplateHit>,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RagStats {
+    pub laws_chunks: u64,
+    pub laws_vectors: u64,
+    pub templates: u64,
+    pub template_vectors: u64,
+    pub embedding_dimensions: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DeadlineCountingMode {
+    Calendar,
+    WorkingDays,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadlineWindowConfig {
+    pub days: u32,
+    pub counting: DeadlineCountingMode,
+    pub rollover: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadlineRules {
+    pub citizen_appeal: DeadlineWindowConfig,
+    pub prosecutor: DeadlineWindowConfig,
+    pub court: DeadlineWindowConfig,
+    pub parliamentary: DeadlineWindowConfig,
+    pub warning_threshold_days: i64,
+    pub limitation_years: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadlineConfig {
+    pub rules: DeadlineRules,
+    #[serde(default)]
+    pub extra_holidays: Vec<String>,
+    #[serde(default)]
+    pub working_weekends: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InquiryKind {
+    CitizenAppeal,
+    Prosecutor,
+    Court,
+    Parliamentary,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DeadlineStatus {
+    OnTrack,
+    Warning,
+    Overdue,
+    Expired,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitationResult {
+    pub offense_date: String,
+    pub limitation_date: String,
+    pub today: String,
+    pub days_remaining: i64,
+    pub expired: bool,
+    pub warning_threshold_days: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limitation_warning: Option<String>,
+    pub inject_directive: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadlineCalculationRequest {
+    #[serde(default)]
+    pub case_id: Option<String>,
+    #[serde(default)]
+    pub registration_date: Option<String>,
+    #[serde(default)]
+    pub header_text: Option<String>,
+    #[serde(default)]
+    pub offense_date: Option<String>,
+    #[serde(default)]
+    pub today: Option<String>,
+    #[serde(default)]
+    pub config: Option<DeadlineConfig>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadlineCalculationResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub case_id: Option<String>,
+    pub inquiry_kind: InquiryKind,
+    pub deadline_basis: String,
+    pub registration_date: String,
+    pub deadline_date: String,
+    pub window_days: u32,
+    pub counting_mode: DeadlineCountingMode,
+    pub rollover_applied: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shifted_from: Option<String>,
+    pub shift_days: i64,
+    pub today: String,
+    pub days_remaining: i64,
+    pub deadline_status: DeadlineStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limitation: Option<LimitationResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limitation_warning: Option<String>,
+    pub persisted: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FactCheckIssue {
+    pub code: String,
+    pub severity: String,
+    pub message: String,
+    pub detail: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FactCheckResult {
+    pub passed: bool,
+    pub checked_facts: usize,
+    pub critical_errors: Vec<String>,
+    pub issues: Vec<FactCheckIssue>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineRunOptions {
+    #[serde(default = "default_true")]
+    pub enable_stylizer: bool,
+    #[serde(default = "default_true")]
+    pub use_web_search: bool,
+    #[serde(default)]
+    pub max_iterations: Option<u32>,
+    #[serde(default)]
+    pub tone: Option<String>,
+    #[serde(default)]
+    pub theses: Vec<String>,
+    #[serde(default)]
+    pub hidden_questions: Vec<HiddenQuestion>,
+    #[serde(default)]
+    pub registration_date: Option<String>,
+    #[serde(default)]
+    pub offense_date: Option<String>,
+    #[serde(default)]
+    pub today: Option<String>,
+}
+
+impl Default for PipelineRunOptions {
+    fn default() -> Self {
+        Self {
+            enable_stylizer: true,
+            use_web_search: true,
+            max_iterations: None,
+            tone: None,
+            theses: Vec::new(),
+            hidden_questions: Vec::new(),
+            registration_date: None,
+            offense_date: None,
+            today: None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertPipelineCaseRequest {
+    #[serde(default)]
+    pub case_id: Option<String>,
+    pub title: String,
+    pub source_md: String,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub tone: Option<String>,
+    #[serde(default)]
+    pub registration_date: Option<String>,
+    #[serde(default)]
+    pub offense_date: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineCaseInfo {
+    pub case_id: String,
+    pub title: String,
+    pub category: String,
+    pub created: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<DeadlineCalculationResult>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineResult {
+    pub case_id: String,
+    pub iterations: u32,
+    pub masked_source_md: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_draft_md: Option<String>,
+    pub final_letter_masked_md: String,
+    pub final_letter_md: String,
+    pub citations: Vec<RagCitation>,
+    pub templates: Vec<TemplateHit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<DeadlineCalculationResult>,
+    pub fact_check: FactCheckResult,
+    pub judge_verdict: JudgeVerdict,
+    pub pii_redacted_count: u32,
+    pub unresolved_tokens: Vec<String>,
+    pub tokens_used: u32,
+    pub estimated_cost_usd: f64,
+    pub elapsed_ms: u64,
 }

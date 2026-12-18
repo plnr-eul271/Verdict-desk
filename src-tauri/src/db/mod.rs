@@ -3,9 +3,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Once};
 
 use anyhow::Context;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::AppError;
+use crate::llm::EMBEDDING_DIMENSIONS;
 use crate::models::DbHealth;
 
 const MIGRATIONS_SQL: &str = include_str!("migrations.sql");
@@ -130,6 +131,33 @@ fn verify_required_tables(connection: &Connection) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn ensure_vector_table_dimensions(connection: &Connection) -> anyhow::Result<()> {
+    let expected = format!("FLOAT[{}]", EMBEDDING_DIMENSIONS);
+    let tables = [("vec_laws", "chunk_id"), ("vec_templates", "template_id")];
+    for (table, key_column) in tables {
+        let sql: Option<String> = connection
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                [table],
+                |row| row.get(0),
+            )
+            .optional()
+            .with_context(|| format!("failed to inspect vector table '{table}'"))?;
+        let Some(sql) = sql else {
+            continue;
+        };
+        if sql.contains(&expected) {
+            continue;
+        }
+        connection
+            .execute_batch(&format!(
+                "DROP TABLE IF EXISTS {table}; CREATE VIRTUAL TABLE {table} USING vec0({key_column} TEXT PRIMARY KEY, embedding {expected});"
+            ))
+            .with_context(|| format!("failed to rebuild vector table '{table}' for current embedding dimensions"))?;
+    }
+    Ok(())
+}
+
 pub fn initialize(app_data_dir: &Path) -> Result<DbState, AppError> {
     register_sqlite_vec();
 
@@ -158,6 +186,9 @@ pub fn initialize(app_data_dir: &Path) -> Result<DbState, AppError> {
         .map_err(|error| AppError::Initialization(format!("{error:#}")))?;
 
     verify_required_tables(&connection)
+        .map_err(|error| AppError::Initialization(format!("{error:#}")))?;
+
+    ensure_vector_table_dimensions(&connection)
         .map_err(|error| AppError::Initialization(format!("{error:#}")))?;
 
     Ok(DbState {

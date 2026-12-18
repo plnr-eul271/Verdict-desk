@@ -13,6 +13,7 @@ import { DocumentDropzone } from "./components/ingestion/DocumentDropzone";
 import { KnowledgeFolderIndexer } from "./components/ingestion/KnowledgeFolderIndexer";
 import { OnboardingModal } from "./components/onboarding/OnboardingModal";
 import { PiiShieldPanel } from "./components/pii/PiiShieldPanel";
+import { PipelineRunnerPanel } from "./components/pipeline/PipelineRunnerPanel";
 import { SettingsModal } from "./components/settings/SettingsModal";
 import { useSettingsStore } from "./store/settingsStore";
 import type {
@@ -297,6 +298,7 @@ export default function App() {
             initialEntries={ingestResult?.piiEntries ?? EMPTY_ENTRIES}
             locked={ingestResult?.shieldLocked ?? false}
           />
+          <PipelineRunnerPanel />
         </div>
       </main>
 
