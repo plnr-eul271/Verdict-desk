@@ -260,3 +260,71 @@ CREATE TABLE IF NOT EXISTS photo_geo_links (
     linked_at TEXT NOT NULL,
     PRIMARY KEY (attachment_id, entity_id)
 );
+
+-- 13. Linked incoming/outgoing correspondence documents for cases
+CREATE TABLE IF NOT EXISTS case_documents (
+    id TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    direction TEXT NOT NULL DEFAULT 'incoming', -- 'incoming' | 'outgoing'
+    doc_type TEXT NOT NULL DEFAULT 'letter',    -- 'complaint' | 'request' | 'response' | 'protocol' | 'letter' | 'inspection_act' | 'other'
+    title TEXT NOT NULL,
+    reg_number TEXT,
+    document_date TEXT,
+    counterparty TEXT,
+    content_md TEXT,
+    file_path TEXT,
+    attachment_id TEXT REFERENCES case_attachments(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_case_documents_case_date ON case_documents(case_id, document_date, created_at);
+
+-- 14. Chronological case timelines (notes, status changes, documents, attachments, deadlines)
+CREATE TABLE IF NOT EXISTS case_timeline (
+    id TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL DEFAULT 'note',
+    title TEXT NOT NULL,
+    description TEXT,
+    occurred_at TEXT NOT NULL,
+    source_type TEXT,
+    source_id TEXT,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_case_timeline_case_time ON case_timeline(case_id, occurred_at, created_at, id);
+
+-- 15. Cross-case entity and relationship graph
+CREATE TABLE IF NOT EXISTS graph_nodes (
+    id TEXT PRIMARY KEY,
+    node_type TEXT NOT NULL, -- 'person' | 'organization' | 'cadastral_object' | 'address' | 'case' | 'document'
+    normalized_key TEXT NOT NULL,
+    label TEXT NOT NULL,
+    sublabel TEXT,
+    ref_id TEXT,
+    attributes_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(node_type, normalized_key)
+);
+CREATE INDEX IF NOT EXISTS idx_graph_nodes_type ON graph_nodes(node_type);
+CREATE INDEX IF NOT EXISTS idx_graph_nodes_ref ON graph_nodes(ref_id);
+CREATE INDEX IF NOT EXISTS idx_graph_nodes_label ON graph_nodes(label);
+
+CREATE TABLE IF NOT EXISTS graph_edges (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES graph_nodes(id) ON DELETE CASCADE,
+    target_id TEXT NOT NULL REFERENCES graph_nodes(id) ON DELETE CASCADE,
+    relation_type TEXT NOT NULL,
+    case_id TEXT REFERENCES cases(id) ON DELETE SET NULL,
+    weight REAL NOT NULL DEFAULT 1,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_graph_edges_source ON graph_edges(source_id);
+CREATE INDEX IF NOT EXISTS idx_graph_edges_target ON graph_edges(target_id);
+CREATE INDEX IF NOT EXISTS idx_graph_edges_case ON graph_edges(case_id);
+CREATE INDEX IF NOT EXISTS idx_graph_edges_relation ON graph_edges(relation_type);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_graph_edges_unique ON graph_edges(source_id, target_id, relation_type, COALESCE(case_id, ''));

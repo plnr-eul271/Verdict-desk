@@ -1,4 +1,7 @@
+pub mod cases;
 pub mod deadlines;
+pub mod geomap;
+pub mod graph;
 pub mod ingestion;
 pub mod pii;
 pub mod pipeline;

@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use crate::error::AppError;
+
 fn default_true() -> bool {
     true
 }
@@ -839,4 +841,907 @@ pub struct PipelineResult {
     pub tokens_used: u32,
     pub estimated_cost_usd: f64,
     pub elapsed_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DeadlineUrgency {
+    None,
+    Green,
+    Amber,
+    Red,
+    Expired,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseDeadlineInfo {
+    pub status: DeadlineStatus,
+    pub urgency: DeadlineUrgency,
+    pub days_remaining: i64,
+    pub deadline_date: String,
+    pub deadline_basis: String,
+    pub today: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limitation_warning: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseRecord {
+    pub id: String,
+    #[serde(default)]
+    pub parent_case_id: Option<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    pub is_standalone: bool,
+    #[serde(default)]
+    pub external_file_path: Option<String>,
+    pub title: String,
+    pub category: String,
+    pub status: String,
+    pub is_completed: bool,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub plain_summary: Option<String>,
+    #[serde(default)]
+    pub deadline_date: Option<String>,
+    #[serde(default)]
+    pub deadline_basis: Option<String>,
+    #[serde(default)]
+    pub limitation_warning: Option<String>,
+    #[serde(default)]
+    pub hidden_questions_json: Option<String>,
+    pub source_md: String,
+    #[serde(default)]
+    pub initial_draft_md: Option<String>,
+    #[serde(default)]
+    pub final_letter_md: Option<String>,
+    #[serde(default)]
+    pub editor_doc_json: Option<String>,
+    #[serde(default)]
+    pub judge_report_json: Option<String>,
+    #[serde(default)]
+    pub prosecutor_report_json: Option<String>,
+    #[serde(default)]
+    pub user_rating: Option<i64>,
+    #[serde(default)]
+    pub supervisor_feedback: Option<String>,
+    pub tokens_used: i64,
+    pub estimated_cost_usd: f64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseListItem {
+    pub id: String,
+    pub title: String,
+    pub category: String,
+    pub status: String,
+    pub is_completed: bool,
+    pub is_standalone: bool,
+    #[serde(default)]
+    pub parent_case_id: Option<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub entity_name: Option<String>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub plain_summary: Option<String>,
+    #[serde(default)]
+    pub deadline_date: Option<String>,
+    #[serde(default)]
+    pub deadline_basis: Option<String>,
+    #[serde(default)]
+    pub limitation_warning: Option<String>,
+    #[serde(default)]
+    pub deadline: Option<CaseDeadlineInfo>,
+    #[serde(default)]
+    pub user_rating: Option<i64>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub attachment_count: i64,
+    pub document_count: i64,
+    pub child_count: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EntityDossier {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub inn: Option<String>,
+    #[serde(default)]
+    pub ogrn: Option<String>,
+    #[serde(default)]
+    pub cadastral_number: Option<String>,
+    #[serde(default)]
+    pub address: Option<String>,
+    pub object_type: String,
+    #[serde(default)]
+    pub lat: Option<f64>,
+    #[serde(default)]
+    pub lon: Option<f64>,
+    pub total_fines_rub: f64,
+    #[serde(default)]
+    pub notes: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseAttachmentRecord {
+    pub id: String,
+    pub case_id: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub file_type: String,
+    pub page_count: i64,
+    #[serde(default)]
+    pub extracted_md: Option<String>,
+    #[serde(default)]
+    pub exif_lat: Option<f64>,
+    #[serde(default)]
+    pub exif_lon: Option<f64>,
+    #[serde(default)]
+    pub exif_taken_at: Option<String>,
+    #[serde(default)]
+    pub exif_camera: Option<String>,
+    #[serde(default)]
+    pub thumbnail_path: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseDocumentRecord {
+    pub id: String,
+    pub case_id: String,
+    pub direction: String,
+    pub doc_type: String,
+    pub title: String,
+    #[serde(default)]
+    pub reg_number: Option<String>,
+    #[serde(default)]
+    pub document_date: Option<String>,
+    #[serde(default)]
+    pub counterparty: Option<String>,
+    #[serde(default)]
+    pub content_md: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub attachment_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseTimelineEvent {
+    pub id: String,
+    pub case_id: String,
+    pub event_type: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    pub occurred_at: String,
+    #[serde(default)]
+    pub source_type: Option<String>,
+    #[serde(default)]
+    pub source_id: Option<String>,
+    pub metadata_json: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseDetail {
+    pub case: CaseRecord,
+    #[serde(default)]
+    pub entity: Option<EntityDossier>,
+    pub attachments: Vec<CaseAttachmentRecord>,
+    pub documents: Vec<CaseDocumentRecord>,
+    pub timeline: Vec<CaseTimelineEvent>,
+    #[serde(default)]
+    pub deadline: Option<CaseDeadlineInfo>,
+    pub children: Vec<CaseListItem>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCaseRequest {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub parent_case_id: Option<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub is_standalone: bool,
+    #[serde(default)]
+    pub external_file_path: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub is_completed: bool,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub plain_summary: Option<String>,
+    #[serde(default)]
+    pub deadline_date: Option<String>,
+    #[serde(default)]
+    pub deadline_basis: Option<String>,
+    #[serde(default)]
+    pub limitation_warning: Option<String>,
+    #[serde(default)]
+    pub hidden_questions_json: Option<String>,
+    #[serde(default)]
+    pub source_md: Option<String>,
+    #[serde(default)]
+    pub initial_draft_md: Option<String>,
+    #[serde(default)]
+    pub final_letter_md: Option<String>,
+    #[serde(default)]
+    pub editor_doc_json: Option<String>,
+    #[serde(default)]
+    pub judge_report_json: Option<String>,
+    #[serde(default)]
+    pub prosecutor_report_json: Option<String>,
+    #[serde(default)]
+    pub user_rating: Option<i64>,
+    #[serde(default)]
+    pub supervisor_feedback: Option<String>,
+    #[serde(default)]
+    pub registration_date: Option<String>,
+    #[serde(default)]
+    pub offense_date: Option<String>,
+    #[serde(default)]
+    pub today: Option<String>,
+    #[serde(default = "default_true")]
+    pub auto_calculate_deadline: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCaseRequest {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub parent_case_id: Option<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub is_standalone: Option<bool>,
+    #[serde(default)]
+    pub external_file_path: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub is_completed: Option<bool>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub plain_summary: Option<String>,
+    #[serde(default)]
+    pub deadline_date: Option<String>,
+    #[serde(default)]
+    pub deadline_basis: Option<String>,
+    #[serde(default)]
+    pub limitation_warning: Option<String>,
+    #[serde(default)]
+    pub hidden_questions_json: Option<String>,
+    #[serde(default)]
+    pub source_md: Option<String>,
+    #[serde(default)]
+    pub initial_draft_md: Option<String>,
+    #[serde(default)]
+    pub final_letter_md: Option<String>,
+    #[serde(default)]
+    pub editor_doc_json: Option<String>,
+    #[serde(default)]
+    pub judge_report_json: Option<String>,
+    #[serde(default)]
+    pub prosecutor_report_json: Option<String>,
+    #[serde(default)]
+    pub user_rating: Option<i64>,
+    #[serde(default)]
+    pub supervisor_feedback: Option<String>,
+    #[serde(default)]
+    pub tokens_used: Option<i64>,
+    #[serde(default)]
+    pub estimated_cost_usd: Option<f64>,
+    #[serde(default)]
+    pub today: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseFilter {
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub urgency: Option<DeadlineUrgency>,
+    #[serde(default)]
+    pub deadline_status: Option<DeadlineStatus>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub entity_query: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub is_completed: Option<bool>,
+    #[serde(default)]
+    pub parent_case_id: Option<String>,
+    #[serde(default)]
+    pub standalone: Option<bool>,
+    #[serde(default)]
+    pub keyword: Option<String>,
+    #[serde(default)]
+    pub today: Option<String>,
+    #[serde(default)]
+    pub limit: Option<usize>,
+    #[serde(default)]
+    pub offset: Option<usize>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseTreeRequest {
+    #[serde(default)]
+    pub root_case_id: Option<String>,
+    #[serde(default)]
+    pub include_standalone: Option<bool>,
+    #[serde(default)]
+    pub today: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseTreeNode {
+    pub case: CaseListItem,
+    pub children: Vec<CaseTreeNode>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCaseDocumentRequest {
+    pub case_id: String,
+    pub direction: String,
+    #[serde(default)]
+    pub doc_type: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub reg_number: Option<String>,
+    #[serde(default)]
+    pub document_date: Option<String>,
+    #[serde(default)]
+    pub counterparty: Option<String>,
+    #[serde(default)]
+    pub content_md: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub attachment_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCaseDocumentRequest {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub direction: Option<String>,
+    #[serde(default)]
+    pub doc_type: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub reg_number: Option<String>,
+    #[serde(default)]
+    pub document_date: Option<String>,
+    #[serde(default)]
+    pub counterparty: Option<String>,
+    #[serde(default)]
+    pub content_md: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub attachment_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCaseAttachmentRequest {
+    pub case_id: String,
+    pub file_name: String,
+    pub file_path: String,
+    pub file_type: String,
+    #[serde(default)]
+    pub page_count: Option<i64>,
+    #[serde(default)]
+    pub extracted_md: Option<String>,
+    #[serde(default)]
+    pub exif_lat: Option<f64>,
+    #[serde(default)]
+    pub exif_lon: Option<f64>,
+    #[serde(default)]
+    pub exif_taken_at: Option<String>,
+    #[serde(default)]
+    pub exif_camera: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCaseAttachmentRequest {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub file_name: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub file_type: Option<String>,
+    #[serde(default)]
+    pub page_count: Option<i64>,
+    #[serde(default)]
+    pub extracted_md: Option<String>,
+    #[serde(default)]
+    pub exif_lat: Option<f64>,
+    #[serde(default)]
+    pub exif_lon: Option<f64>,
+    #[serde(default)]
+    pub exif_taken_at: Option<String>,
+    #[serde(default)]
+    pub exif_camera: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTimelineEventRequest {
+    pub case_id: String,
+    #[serde(default)]
+    pub event_type: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub occurred_at: Option<String>,
+    #[serde(default)]
+    pub source_type: Option<String>,
+    #[serde(default)]
+    pub source_id: Option<String>,
+    #[serde(default)]
+    pub metadata_json: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateTimelineEventRequest {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub event_type: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub occurred_at: Option<String>,
+    #[serde(default)]
+    pub source_type: Option<String>,
+    #[serde(default)]
+    pub source_id: Option<String>,
+    #[serde(default)]
+    pub metadata_json: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphNodeType {
+    Person,
+    Organization,
+    CadastralObject,
+    Address,
+    Case,
+    Document,
+}
+
+impl GraphNodeType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            GraphNodeType::Person => "person",
+            GraphNodeType::Organization => "organization",
+            GraphNodeType::CadastralObject => "cadastral_object",
+            GraphNodeType::Address => "address",
+            GraphNodeType::Case => "case",
+            GraphNodeType::Document => "document",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Result<Self, AppError> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "person" => Ok(GraphNodeType::Person),
+            "organization" => Ok(GraphNodeType::Organization),
+            "cadastral_object" => Ok(GraphNodeType::CadastralObject),
+            "address" => Ok(GraphNodeType::Address),
+            "case" => Ok(GraphNodeType::Case),
+            "document" => Ok(GraphNodeType::Document),
+            other => Err(AppError::Settings(format!(
+                "unknown graph node type '{other}'"
+            ))),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphRelationType {
+    InvolvedIn,
+    HasDocument,
+    MentionedIn,
+    LocatedAt,
+    LinkedTo,
+    PartyTo,
+    IncomingFor,
+    OutgoingFor,
+    SameEntity,
+    Owns,
+}
+
+impl GraphRelationType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            GraphRelationType::InvolvedIn => "involved_in",
+            GraphRelationType::HasDocument => "has_document",
+            GraphRelationType::MentionedIn => "mentioned_in",
+            GraphRelationType::LocatedAt => "located_at",
+            GraphRelationType::LinkedTo => "linked_to",
+            GraphRelationType::PartyTo => "party_to",
+            GraphRelationType::IncomingFor => "incoming_for",
+            GraphRelationType::OutgoingFor => "outgoing_for",
+            GraphRelationType::SameEntity => "same_entity",
+            GraphRelationType::Owns => "owns",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Result<Self, AppError> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "involved_in" => Ok(GraphRelationType::InvolvedIn),
+            "has_document" => Ok(GraphRelationType::HasDocument),
+            "mentioned_in" => Ok(GraphRelationType::MentionedIn),
+            "located_at" => Ok(GraphRelationType::LocatedAt),
+            "linked_to" => Ok(GraphRelationType::LinkedTo),
+            "party_to" => Ok(GraphRelationType::PartyTo),
+            "incoming_for" => Ok(GraphRelationType::IncomingFor),
+            "outgoing_for" => Ok(GraphRelationType::OutgoingFor),
+            "same_entity" => Ok(GraphRelationType::SameEntity),
+            "owns" => Ok(GraphRelationType::Owns),
+            other => Err(AppError::Settings(format!(
+                "unknown graph relation type '{other}'"
+            ))),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphNode {
+    pub id: String,
+    pub node_type: GraphNodeType,
+    pub normalized_key: String,
+    pub label: String,
+    #[serde(default)]
+    pub sublabel: Option<String>,
+    #[serde(default)]
+    pub ref_id: Option<String>,
+    pub attributes_json: String,
+    pub degree: usize,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphEdge {
+    pub id: String,
+    pub source_id: String,
+    pub target_id: String,
+    pub relation_type: GraphRelationType,
+    #[serde(default)]
+    pub case_id: Option<String>,
+    pub weight: f64,
+    pub metadata_json: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphCluster {
+    pub id: String,
+    pub label: String,
+    pub node_types: Vec<GraphNodeType>,
+    pub node_ids: Vec<String>,
+    pub size: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphQueryRequest {
+    #[serde(default)]
+    pub node_id: Option<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub organization: Option<String>,
+    #[serde(default)]
+    pub cadastral_number: Option<String>,
+    #[serde(default)]
+    pub case_id: Option<String>,
+    #[serde(default)]
+    pub entity_type: Option<GraphNodeType>,
+    #[serde(default)]
+    pub search: Option<String>,
+    #[serde(default)]
+    pub depth: Option<u32>,
+    #[serde(default)]
+    pub include_isolated: Option<bool>,
+    #[serde(default)]
+    pub cluster: Option<bool>,
+    #[serde(default)]
+    pub max_nodes: Option<usize>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphPayload {
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<GraphEdge>,
+    pub clusters: Vec<GraphCluster>,
+    pub seed_node_ids: Vec<String>,
+    pub total_nodes: usize,
+    pub total_edges: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtractCaseGraphRequest {
+    pub case_id: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphExtractionResult {
+    pub case_id: String,
+    pub nodes_created: usize,
+    pub nodes_updated: usize,
+    pub edges_created: usize,
+    pub edges_updated: usize,
+    pub total_nodes: usize,
+    pub total_edges: usize,
+    pub node_ids: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertGraphNodeRequest {
+    pub node_type: GraphNodeType,
+    pub label: String,
+    #[serde(default)]
+    pub sublabel: Option<String>,
+    #[serde(default)]
+    pub ref_id: Option<String>,
+    #[serde(default)]
+    pub attributes_json: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertGraphEdgeRequest {
+    pub source_id: String,
+    pub target_id: String,
+    pub relation_type: GraphRelationType,
+    #[serde(default)]
+    pub case_id: Option<String>,
+    #[serde(default)]
+    pub weight: Option<f64>,
+    #[serde(default)]
+    pub metadata_json: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphDeleteResult {
+    pub id: String,
+    pub deleted: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum GeoMarkerKind {
+    Photo,
+    Entity,
+    Case,
+}
+
+impl GeoMarkerKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            GeoMarkerKind::Photo => "photo",
+            GeoMarkerKind::Entity => "entity",
+            GeoMarkerKind::Case => "case",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Result<Self, AppError> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "photo" => Ok(GeoMarkerKind::Photo),
+            "entity" => Ok(GeoMarkerKind::Entity),
+            "case" => Ok(GeoMarkerKind::Case),
+            other => Err(AppError::Settings(format!(
+                "unknown geo marker kind '{other}'"
+            ))),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GeoMapQuery {
+    #[serde(default)]
+    pub center_lat: Option<f64>,
+    #[serde(default)]
+    pub center_lon: Option<f64>,
+    #[serde(default)]
+    pub radius_meters: Option<f64>,
+    #[serde(default)]
+    pub cluster: Option<bool>,
+    #[serde(default)]
+    pub cluster_radius_meters: Option<f64>,
+    #[serde(default)]
+    pub include_photos: Option<bool>,
+    #[serde(default)]
+    pub include_entities: Option<bool>,
+    #[serde(default)]
+    pub include_cases: Option<bool>,
+    #[serde(default)]
+    pub object_type: Option<String>,
+    #[serde(default)]
+    pub case_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GeoMarker {
+    pub id: String,
+    pub kind: GeoMarkerKind,
+    pub lat: f64,
+    pub lon: f64,
+    pub title: String,
+    #[serde(default)]
+    pub subtitle: Option<String>,
+    #[serde(default)]
+    pub case_id: Option<String>,
+    #[serde(default)]
+    pub case_title: Option<String>,
+    #[serde(default)]
+    pub linked_case_ids: Vec<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub entity_name: Option<String>,
+    #[serde(default)]
+    pub attachment_id: Option<String>,
+    #[serde(default)]
+    pub thumbnail_data_url: Option<String>,
+    #[serde(default)]
+    pub taken_at: Option<String>,
+    #[serde(default)]
+    pub camera: Option<String>,
+    #[serde(default)]
+    pub file_name: Option<String>,
+    #[serde(default)]
+    pub file_path: Option<String>,
+    #[serde(default)]
+    pub object_type: Option<String>,
+    #[serde(default)]
+    pub total_fines_rub: Option<f64>,
+    #[serde(default)]
+    pub linked_entity_ids: Vec<String>,
+    #[serde(default)]
+    pub linked_entity_names: Vec<String>,
+    #[serde(default)]
+    pub deep_link: Option<String>,
+    #[serde(default)]
+    pub distance_meters: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GeoBounds {
+    pub south: f64,
+    pub west: f64,
+    pub north: f64,
+    pub east: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GeoCluster {
+    pub id: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub count: usize,
+    pub kinds: Vec<GeoMarkerKind>,
+    pub marker_ids: Vec<String>,
+    pub radius_meters: f64,
+    pub bounds: GeoBounds,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct GeoJsonGeometry {
+    #[serde(rename = "type")]
+    pub geometry_type: String,
+    pub coordinates: [f64; 2],
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GeoJsonFeatureProperties {
+    pub marker_id: String,
+    pub kind: GeoMarkerKind,
+    pub title: String,
+    #[serde(default)]
+    pub case_id: Option<String>,
+    #[serde(default)]
+    pub entity_id: Option<String>,
+    #[serde(default)]
+    pub deep_link: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct GeoJsonFeature {
+    #[serde(rename = "type")]
+    pub feature_type: String,
+    pub id: String,
+    pub geometry: GeoJsonGeometry,
+    pub properties: GeoJsonFeatureProperties,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct GeoJsonFeatureCollection {
+    #[serde(rename = "type")]
+    pub feature_type: String,
+    pub features: Vec<GeoJsonFeature>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GeoMapPayload {
+    pub markers: Vec<GeoMarker>,
+    pub clusters: Vec<GeoCluster>,
+    pub geojson: GeoJsonFeatureCollection,
+    #[serde(default)]
+    pub bounds: Option<GeoBounds>,
+    pub total_photos: usize,
+    pub total_entities: usize,
+    pub total_cases: usize,
+    pub radius_meters: Option<f64>,
+    pub cluster_radius_meters: f64,
 }

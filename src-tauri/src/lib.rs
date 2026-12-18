@@ -1,5 +1,8 @@
+pub mod cases;
 pub mod commands;
 pub mod db;
+pub mod geomap;
+pub mod graph;
 pub mod engine;
 pub mod error;
 pub mod llm;
@@ -83,7 +86,32 @@ pub fn run() {
             commands::deadlines::save_deadline_config,
             commands::pipeline::upsert_pipeline_case,
             commands::pipeline::run_pipeline,
-            commands::pipeline::search_pipeline_rag
+            commands::pipeline::search_pipeline_rag,
+            commands::cases::list_cases,
+            commands::cases::create_case,
+            commands::cases::get_case_detail,
+            commands::cases::update_case,
+            commands::cases::delete_case,
+            commands::cases::get_case_tree,
+            commands::cases::list_case_attachments,
+            commands::cases::create_case_attachment,
+            commands::cases::update_case_attachment,
+            commands::cases::delete_case_attachment,
+            commands::cases::list_case_documents,
+            commands::cases::create_case_document,
+            commands::cases::update_case_document,
+            commands::cases::delete_case_document,
+            commands::cases::list_case_timeline,
+            commands::cases::create_timeline_event,
+            commands::cases::update_timeline_event,
+            commands::cases::delete_timeline_event,
+            commands::graph::extract_case_graph,
+            commands::graph::query_entity_graph,
+            commands::graph::upsert_graph_node,
+            commands::graph::upsert_graph_edge,
+            commands::graph::delete_graph_node,
+            commands::graph::delete_graph_edge,
+            commands::geomap::query_geo_map
         ])
         .run(tauri::generate_context!());
 

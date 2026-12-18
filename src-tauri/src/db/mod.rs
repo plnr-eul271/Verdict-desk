@@ -11,7 +11,7 @@ use crate::models::DbHealth;
 
 const MIGRATIONS_SQL: &str = include_str!("migrations.sql");
 
-pub const REQUIRED_TABLES: [&str; 10] = [
+pub const REQUIRED_TABLES: [&str; 14] = [
     "entities",
     "cases",
     "draft_snapshots",
@@ -22,6 +22,10 @@ pub const REQUIRED_TABLES: [&str; 10] = [
     "lessons_learned",
     "snippets",
     "app_config",
+    "case_documents",
+    "case_timeline",
+    "graph_nodes",
+    "graph_edges",
 ];
 
 static SQLITE_VEC_INIT: Once = Once::new();

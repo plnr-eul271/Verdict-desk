@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { DocumentText24Regular, ShieldCheckmark24Regular } from "@fluentui/react-icons";
 import {
   AlertTriangle,
@@ -9,12 +9,14 @@ import {
   Settings,
 } from "lucide-react";
 import { getDbHealth } from "./api/bridge";
+import { CasesRegistry } from "./components/cases/CasesRegistry";
 import { DocumentDropzone } from "./components/ingestion/DocumentDropzone";
 import { KnowledgeFolderIndexer } from "./components/ingestion/KnowledgeFolderIndexer";
 import { OnboardingModal } from "./components/onboarding/OnboardingModal";
 import { PiiShieldPanel } from "./components/pii/PiiShieldPanel";
 import { PipelineRunnerPanel } from "./components/pipeline/PipelineRunnerPanel";
 import { SettingsModal } from "./components/settings/SettingsModal";
+import { useCasesStore } from "./store/casesStore";
 import { useSettingsStore } from "./store/settingsStore";
 import type {
   AiMode,
@@ -23,6 +25,11 @@ import type {
   PiiMatch,
   PiiVaultEntry,
 } from "./types";
+
+const GraphView = lazy(() => import("./components/entities/GraphView"));
+const GeoMapView = lazy(() => import("./components/entities/GeoMapView"));
+
+type AppView = "workbench" | "cases" | "graph" | "geomap";
 
 const EMPTY_MATCHES: PiiMatch[] = [];
 const EMPTY_ENTRIES: PiiVaultEntry[] = [];
@@ -49,6 +56,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [view, setView] = useState<AppView>("workbench");
   const [ingestResult, setIngestResult] = useState<IngestDocumentResult | null>(
     null,
   );
@@ -107,10 +115,15 @@ export default function App() {
 
   const allTablesReady = health?.ok === true;
 
+  const openCaseFromVisualization = (caseId: string) => {
+    setView("cases");
+    void useCasesStore.getState().openCase(caseId);
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
               <Scale className="h-5 w-5" />
@@ -143,7 +156,35 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <nav className="border-b border-slate-200 bg-white/70">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-1 px-6 py-2">
+          {(
+            [
+              { id: "workbench", label: "Workbench" },
+              { id: "cases", label: "Cases Registry" },
+              { id: "graph", label: "Connection Web" },
+              { id: "geomap", label: "Geo-Map" },
+            ] as Array<{ id: AppView; label: string }>
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setView(item.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                view === item.id
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        {view === "workbench" && (
+          <>
         {settingsError && (
           <section className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 shadow-sm">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -274,7 +315,7 @@ export default function App() {
                   <dd className="mt-1">
                     {allTablesReady ? (
                       <span className="font-medium text-emerald-700">
-                        All 10 core tables initialized
+                        All {health.tableCount} core tables initialized
                       </span>
                     ) : (
                       <span className="font-medium text-amber-700">
@@ -300,6 +341,34 @@ export default function App() {
           />
           <PipelineRunnerPanel />
         </div>
+          </>
+        )}
+
+        {view === "cases" && <CasesRegistry />}
+
+        {view === "graph" && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+                Loading relationship graph bundle…
+              </div>
+            }
+          >
+            <GraphView onOpenCase={openCaseFromVisualization} />
+          </Suspense>
+        )}
+
+        {view === "geomap" && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+                Loading offline geo-map bundle…
+              </div>
+            }
+          >
+            <GeoMapView onOpenCase={openCaseFromVisualization} />
+          </Suspense>
+        )}
       </main>
 
       {settings && !settings.onboarding.completed && <OnboardingModal />}

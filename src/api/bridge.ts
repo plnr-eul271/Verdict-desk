@@ -1,12 +1,32 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   AiMode,
+  CaseAttachmentRecord,
+  CaseDetail,
+  CaseDocumentRecord,
+  CaseFilter,
+  CaseListItem,
+  CaseTimelineEvent,
+  CaseTreeNode,
+  CaseTreeRequest,
   ConnectionTestResult,
+  CreateCaseAttachmentRequest,
+  CreateCaseDocumentRequest,
+  CreateCaseRequest,
+  CreateTimelineEventRequest,
   DbHealth,
   DeadlineCalculationRequest,
   DeadlineCalculationResult,
   DeadlineConfig,
+  ExtractCaseGraphRequest,
   FieldPhotoResult,
+  GeoMapPayload,
+  GeoMapQuery,
+  GraphEdge,
+  GraphExtractionResult,
+  GraphNode,
+  GraphPayload,
+  GraphQueryRequest,
   IngestDocumentRequest,
   IngestDocumentResult,
   IngestFieldPhotoRequest,
@@ -35,6 +55,12 @@ import type {
   TestProviderInput,
   UnmaskRequest,
   UnmaskResult,
+  UpdateCaseAttachmentRequest,
+  UpdateCaseDocumentRequest,
+  UpdateCaseRequest,
+  UpdateTimelineEventRequest,
+  UpsertGraphEdgeRequest,
+  UpsertGraphNodeRequest,
   UpsertPipelineCaseRequest,
   WorkspaceFolderResult,
 } from "../types";
@@ -381,6 +407,148 @@ export async function runPipeline(
   return webInvoke<PipelineResult>("run_pipeline", { caseId, options });
 }
 
+export async function listCases(filter?: CaseFilter): Promise<CaseListItem[]> {
+  return invokeCommand<CaseListItem[]>("list_cases", { filter: filter ?? null });
+}
+
+export async function createCase(request: CreateCaseRequest): Promise<CaseDetail> {
+  return invokeCommand<CaseDetail>("create_case", { request });
+}
+
+export async function getCaseDetail(
+  caseId: string,
+  today?: string | null,
+): Promise<CaseDetail> {
+  return invokeCommand<CaseDetail>("get_case_detail", {
+    caseId,
+    today: today ?? null,
+  });
+}
+
+export async function updateCase(request: UpdateCaseRequest): Promise<CaseDetail> {
+  return invokeCommand<CaseDetail>("update_case", { request });
+}
+
+export async function deleteCase(caseId: string): Promise<boolean> {
+  return invokeCommand<boolean>("delete_case", { caseId });
+}
+
+export async function getCaseTree(
+  request?: CaseTreeRequest,
+): Promise<CaseTreeNode[]> {
+  return invokeCommand<CaseTreeNode[]>("get_case_tree", {
+    request: request ?? null,
+  });
+}
+
+export async function listCaseAttachments(
+  caseId: string,
+): Promise<CaseAttachmentRecord[]> {
+  return invokeCommand<CaseAttachmentRecord[]>("list_case_attachments", { caseId });
+}
+
+export async function createCaseAttachment(
+  request: CreateCaseAttachmentRequest,
+): Promise<CaseAttachmentRecord> {
+  return invokeCommand<CaseAttachmentRecord>("create_case_attachment", { request });
+}
+
+export async function updateCaseAttachment(
+  request: UpdateCaseAttachmentRequest,
+): Promise<CaseAttachmentRecord> {
+  return invokeCommand<CaseAttachmentRecord>("update_case_attachment", { request });
+}
+
+export async function deleteCaseAttachment(attachmentId: string): Promise<boolean> {
+  return invokeCommand<boolean>("delete_case_attachment", { attachmentId });
+}
+
+export async function listCaseDocuments(
+  caseId: string,
+): Promise<CaseDocumentRecord[]> {
+  return invokeCommand<CaseDocumentRecord[]>("list_case_documents", { caseId });
+}
+
+export async function createCaseDocument(
+  request: CreateCaseDocumentRequest,
+): Promise<CaseDocumentRecord> {
+  return invokeCommand<CaseDocumentRecord>("create_case_document", { request });
+}
+
+export async function updateCaseDocument(
+  request: UpdateCaseDocumentRequest,
+): Promise<CaseDocumentRecord> {
+  return invokeCommand<CaseDocumentRecord>("update_case_document", { request });
+}
+
+export async function deleteCaseDocument(documentId: string): Promise<boolean> {
+  return invokeCommand<boolean>("delete_case_document", { documentId });
+}
+
+export async function listCaseTimeline(
+  caseId: string,
+): Promise<CaseTimelineEvent[]> {
+  return invokeCommand<CaseTimelineEvent[]>("list_case_timeline", { caseId });
+}
+
+export async function createTimelineEvent(
+  request: CreateTimelineEventRequest,
+): Promise<CaseTimelineEvent> {
+  return invokeCommand<CaseTimelineEvent>("create_timeline_event", { request });
+}
+
+export async function updateTimelineEvent(
+  request: UpdateTimelineEventRequest,
+): Promise<CaseTimelineEvent> {
+  return invokeCommand<CaseTimelineEvent>("update_timeline_event", { request });
+}
+
+export async function deleteTimelineEvent(eventId: string): Promise<boolean> {
+  return invokeCommand<boolean>("delete_timeline_event", { eventId });
+}
+
+export async function extractCaseGraph(
+  request: ExtractCaseGraphRequest,
+): Promise<GraphExtractionResult> {
+  return invokeCommand<GraphExtractionResult>("extract_case_graph", { request });
+}
+
+export async function queryEntityGraph(
+  request?: GraphQueryRequest,
+): Promise<GraphPayload> {
+  return invokeCommand<GraphPayload>("query_entity_graph", {
+    request: request ?? null,
+  });
+}
+
+export async function upsertGraphNode(
+  request: UpsertGraphNodeRequest,
+): Promise<GraphNode> {
+  return invokeCommand<GraphNode>("upsert_graph_node", { request });
+}
+
+export async function upsertGraphEdge(
+  request: UpsertGraphEdgeRequest,
+): Promise<GraphEdge> {
+  return invokeCommand<GraphEdge>("upsert_graph_edge", { request });
+}
+
+export async function deleteGraphNode(nodeId: string): Promise<boolean> {
+  return invokeCommand<boolean>("delete_graph_node", { nodeId });
+}
+
+export async function deleteGraphEdge(edgeId: string): Promise<boolean> {
+  return invokeCommand<boolean>("delete_graph_edge", { edgeId });
+}
+
+export async function queryGeoMap(
+  request?: GeoMapQuery,
+): Promise<GeoMapPayload> {
+  return invokeCommand<GeoMapPayload>("query_geo_map", {
+    request: request ?? null,
+  });
+}
+
 export const bridge = {
   invoke: invokeCommand,
   getDbHealth,
@@ -418,4 +586,29 @@ export const bridge = {
   saveDeadlineConfig,
   upsertPipelineCase,
   runPipeline,
+  listCases,
+  createCase,
+  getCaseDetail,
+  updateCase,
+  deleteCase,
+  getCaseTree,
+  listCaseAttachments,
+  createCaseAttachment,
+  updateCaseAttachment,
+  deleteCaseAttachment,
+  listCaseDocuments,
+  createCaseDocument,
+  updateCaseDocument,
+  deleteCaseDocument,
+  listCaseTimeline,
+  createTimelineEvent,
+  updateTimelineEvent,
+  deleteTimelineEvent,
+  extractCaseGraph,
+  queryEntityGraph,
+  upsertGraphNode,
+  upsertGraphEdge,
+  deleteGraphNode,
+  deleteGraphEdge,
+  queryGeoMap,
 };

@@ -564,3 +564,509 @@ export interface PipelineResult {
   estimatedCostUsd: number;
   elapsedMs: number;
 }
+
+export type DeadlineUrgency = "none" | "green" | "amber" | "red" | "expired";
+
+export interface CaseDeadlineInfo {
+  status: DeadlineStatus;
+  urgency: DeadlineUrgency;
+  daysRemaining: number;
+  deadlineDate: string;
+  deadlineBasis: string;
+  today: string;
+  limitationWarning?: string | null;
+}
+
+export interface CaseRecord {
+  id: string;
+  parentCaseId: string | null;
+  entityId: string | null;
+  isStandalone: boolean;
+  externalFilePath: string | null;
+  title: string;
+  category: string;
+  status: string;
+  isCompleted: boolean;
+  summary: string | null;
+  plainSummary: string | null;
+  deadlineDate: string | null;
+  deadlineBasis: string | null;
+  limitationWarning: string | null;
+  hiddenQuestionsJson: string | null;
+  sourceMd: string;
+  initialDraftMd: string | null;
+  finalLetterMd: string | null;
+  editorDocJson: string | null;
+  judgeReportJson: string | null;
+  prosecutorReportJson: string | null;
+  userRating: number | null;
+  supervisorFeedback: string | null;
+  tokensUsed: number;
+  estimatedCostUsd: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaseListItem {
+  id: string;
+  title: string;
+  category: string;
+  status: string;
+  isCompleted: boolean;
+  isStandalone: boolean;
+  parentCaseId: string | null;
+  entityId: string | null;
+  entityName: string | null;
+  summary: string | null;
+  plainSummary: string | null;
+  deadlineDate: string | null;
+  deadlineBasis: string | null;
+  limitationWarning: string | null;
+  deadline: CaseDeadlineInfo | null;
+  userRating: number | null;
+  createdAt: string;
+  updatedAt: string;
+  attachmentCount: number;
+  documentCount: number;
+  childCount: number;
+}
+
+export interface EntityDossier {
+  id: string;
+  name: string;
+  inn: string | null;
+  ogrn: string | null;
+  cadastralNumber: string | null;
+  address: string | null;
+  objectType: string;
+  lat: number | null;
+  lon: number | null;
+  totalFinesRub: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CaseAttachmentRecord {
+  id: string;
+  caseId: string;
+  fileName: string;
+  filePath: string;
+  fileType: string;
+  pageCount: number;
+  extractedMd: string | null;
+  exifLat: number | null;
+  exifLon: number | null;
+  exifTakenAt: string | null;
+  exifCamera: string | null;
+  thumbnailPath: string | null;
+}
+
+export interface CaseDocumentRecord {
+  id: string;
+  caseId: string;
+  direction: string;
+  docType: string;
+  title: string;
+  regNumber: string | null;
+  documentDate: string | null;
+  counterparty: string | null;
+  contentMd: string | null;
+  filePath: string | null;
+  attachmentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaseTimelineEvent {
+  id: string;
+  caseId: string;
+  eventType: string;
+  title: string;
+  description: string | null;
+  occurredAt: string;
+  sourceType: string | null;
+  sourceId: string | null;
+  metadataJson: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaseDetail {
+  case: CaseRecord;
+  entity: EntityDossier | null;
+  attachments: CaseAttachmentRecord[];
+  documents: CaseDocumentRecord[];
+  timeline: CaseTimelineEvent[];
+  deadline: CaseDeadlineInfo | null;
+  children: CaseListItem[];
+}
+
+export interface CreateCaseRequest {
+  id?: string | null;
+  parentCaseId?: string | null;
+  entityId?: string | null;
+  isStandalone?: boolean;
+  externalFilePath?: string | null;
+  title: string;
+  category?: string | null;
+  status?: string | null;
+  isCompleted?: boolean;
+  summary?: string | null;
+  plainSummary?: string | null;
+  deadlineDate?: string | null;
+  deadlineBasis?: string | null;
+  limitationWarning?: string | null;
+  hiddenQuestionsJson?: string | null;
+  sourceMd?: string | null;
+  initialDraftMd?: string | null;
+  finalLetterMd?: string | null;
+  editorDocJson?: string | null;
+  judgeReportJson?: string | null;
+  prosecutorReportJson?: string | null;
+  userRating?: number | null;
+  supervisorFeedback?: string | null;
+  registrationDate?: string | null;
+  offenseDate?: string | null;
+  today?: string | null;
+  autoCalculateDeadline?: boolean;
+}
+
+export interface UpdateCaseRequest {
+  id: string;
+  parentCaseId?: string | null;
+  entityId?: string | null;
+  isStandalone?: boolean | null;
+  externalFilePath?: string | null;
+  title?: string | null;
+  category?: string | null;
+  status?: string | null;
+  isCompleted?: boolean | null;
+  summary?: string | null;
+  plainSummary?: string | null;
+  deadlineDate?: string | null;
+  deadlineBasis?: string | null;
+  limitationWarning?: string | null;
+  hiddenQuestionsJson?: string | null;
+  sourceMd?: string | null;
+  initialDraftMd?: string | null;
+  finalLetterMd?: string | null;
+  editorDocJson?: string | null;
+  judgeReportJson?: string | null;
+  prosecutorReportJson?: string | null;
+  userRating?: number | null;
+  supervisorFeedback?: string | null;
+  tokensUsed?: number | null;
+  estimatedCostUsd?: number | null;
+  today?: string | null;
+}
+
+export interface CaseFilter {
+  status?: string | null;
+  urgency?: DeadlineUrgency | null;
+  deadlineStatus?: DeadlineStatus | null;
+  entityId?: string | null;
+  entityQuery?: string | null;
+  category?: string | null;
+  isCompleted?: boolean | null;
+  parentCaseId?: string | null;
+  standalone?: boolean | null;
+  keyword?: string | null;
+  today?: string | null;
+  limit?: number | null;
+  offset?: number | null;
+}
+
+export interface CaseTreeRequest {
+  rootCaseId?: string | null;
+  includeStandalone?: boolean | null;
+  today?: string | null;
+}
+
+export interface CaseTreeNode {
+  case: CaseListItem;
+  children: CaseTreeNode[];
+}
+
+export interface CreateCaseDocumentRequest {
+  caseId: string;
+  direction: string;
+  docType?: string | null;
+  title: string;
+  regNumber?: string | null;
+  documentDate?: string | null;
+  counterparty?: string | null;
+  contentMd?: string | null;
+  filePath?: string | null;
+  attachmentId?: string | null;
+}
+
+export interface UpdateCaseDocumentRequest {
+  id: string;
+  direction?: string | null;
+  docType?: string | null;
+  title?: string | null;
+  regNumber?: string | null;
+  documentDate?: string | null;
+  counterparty?: string | null;
+  contentMd?: string | null;
+  filePath?: string | null;
+  attachmentId?: string | null;
+}
+
+export interface CreateCaseAttachmentRequest {
+  caseId: string;
+  fileName: string;
+  filePath: string;
+  fileType: string;
+  pageCount?: number | null;
+  extractedMd?: string | null;
+  exifLat?: number | null;
+  exifLon?: number | null;
+  exifTakenAt?: string | null;
+  exifCamera?: string | null;
+}
+
+export interface UpdateCaseAttachmentRequest {
+  id: string;
+  fileName?: string | null;
+  filePath?: string | null;
+  fileType?: string | null;
+  pageCount?: number | null;
+  extractedMd?: string | null;
+  exifLat?: number | null;
+  exifLon?: number | null;
+  exifTakenAt?: string | null;
+  exifCamera?: string | null;
+}
+
+export interface CreateTimelineEventRequest {
+  caseId: string;
+  eventType?: string | null;
+  title: string;
+  description?: string | null;
+  occurredAt?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  metadataJson?: string | null;
+}
+
+export interface UpdateTimelineEventRequest {
+  id: string;
+  eventType?: string | null;
+  title?: string | null;
+  description?: string | null;
+  occurredAt?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  metadataJson?: string | null;
+}
+
+export type GraphNodeType =
+  | "person"
+  | "organization"
+  | "cadastral_object"
+  | "address"
+  | "case"
+  | "document";
+
+export type GraphRelationType =
+  | "involved_in"
+  | "has_document"
+  | "mentioned_in"
+  | "located_at"
+  | "linked_to"
+  | "party_to"
+  | "incoming_for"
+  | "outgoing_for"
+  | "same_entity"
+  | "owns";
+
+export interface GraphNode {
+  id: string;
+  nodeType: GraphNodeType;
+  normalizedKey: string;
+  label: string;
+  sublabel: string | null;
+  refId: string | null;
+  attributesJson: string;
+  degree: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GraphEdge {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  relationType: GraphRelationType;
+  caseId: string | null;
+  weight: number;
+  metadataJson: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GraphCluster {
+  id: string;
+  label: string;
+  nodeTypes: GraphNodeType[];
+  nodeIds: string[];
+  size: number;
+}
+
+export interface GraphQueryRequest {
+  nodeId?: string | null;
+  entityId?: string | null;
+  organization?: string | null;
+  cadastralNumber?: string | null;
+  caseId?: string | null;
+  entityType?: GraphNodeType | null;
+  search?: string | null;
+  depth?: number | null;
+  includeIsolated?: boolean | null;
+  cluster?: boolean | null;
+  maxNodes?: number | null;
+}
+
+export interface GraphPayload {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  clusters: GraphCluster[];
+  seedNodeIds: string[];
+  totalNodes: number;
+  totalEdges: number;
+}
+
+export interface ExtractCaseGraphRequest {
+  caseId: string;
+}
+
+export interface GraphExtractionResult {
+  caseId: string;
+  nodesCreated: number;
+  nodesUpdated: number;
+  edgesCreated: number;
+  edgesUpdated: number;
+  totalNodes: number;
+  totalEdges: number;
+  nodeIds: string[];
+}
+
+export interface UpsertGraphNodeRequest {
+  nodeType: GraphNodeType;
+  label: string;
+  sublabel?: string | null;
+  refId?: string | null;
+  attributesJson?: string | null;
+}
+
+export interface UpsertGraphEdgeRequest {
+  sourceId: string;
+  targetId: string;
+  relationType: GraphRelationType;
+  caseId?: string | null;
+  weight?: number | null;
+  metadataJson?: string | null;
+}
+
+export interface GraphDeleteResult {
+  id: string;
+  deleted: boolean;
+}
+
+export type GeoMarkerKind = "photo" | "entity" | "case";
+
+export interface GeoMapQuery {
+  centerLat?: number | null;
+  centerLon?: number | null;
+  radiusMeters?: number | null;
+  cluster?: boolean | null;
+  clusterRadiusMeters?: number | null;
+  includePhotos?: boolean | null;
+  includeEntities?: boolean | null;
+  includeCases?: boolean | null;
+  objectType?: string | null;
+  caseId?: string | null;
+}
+
+export interface GeoMarker {
+  id: string;
+  kind: GeoMarkerKind;
+  lat: number;
+  lon: number;
+  title: string;
+  subtitle: string | null;
+  caseId: string | null;
+  caseTitle: string | null;
+  linkedCaseIds: string[];
+  entityId: string | null;
+  entityName: string | null;
+  attachmentId: string | null;
+  thumbnailDataUrl: string | null;
+  takenAt: string | null;
+  camera: string | null;
+  fileName: string | null;
+  filePath: string | null;
+  objectType: string | null;
+  totalFinesRub: number | null;
+  linkedEntityIds: string[];
+  linkedEntityNames: string[];
+  deepLink: string | null;
+  distanceMeters: number | null;
+}
+
+export interface GeoBounds {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+export interface GeoCluster {
+  id: string;
+  lat: number;
+  lon: number;
+  count: number;
+  kinds: GeoMarkerKind[];
+  markerIds: string[];
+  radiusMeters: number;
+  bounds: GeoBounds;
+}
+
+export interface GeoJsonGeometry {
+  type: string;
+  coordinates: [number, number];
+}
+
+export interface GeoJsonFeatureProperties {
+  markerId: string;
+  kind: GeoMarkerKind;
+  title: string;
+  caseId: string | null;
+  entityId: string | null;
+  deepLink: string | null;
+}
+
+export interface GeoJsonFeature {
+  type: string;
+  id: string;
+  geometry: GeoJsonGeometry;
+  properties: GeoJsonFeatureProperties;
+}
+
+export interface GeoJsonFeatureCollection {
+  type: string;
+  features: GeoJsonFeature[];
+}
+
+export interface GeoMapPayload {
+  markers: GeoMarker[];
+  clusters: GeoCluster[];
+  geojson: GeoJsonFeatureCollection;
+  bounds: GeoBounds | null;
+  totalPhotos: number;
+  totalEntities: number;
+  totalCases: number;
+  radiusMeters: number | null;
+  clusterRadiusMeters: number;
+}
