@@ -1,7 +1,14 @@
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod llm;
 pub mod models;
+pub mod ocr;
+pub mod parser;
+pub mod pii;
+
+use std::sync::Arc;
+use std::time::Duration;
 
 use tauri::Manager;
 
@@ -14,11 +21,57 @@ pub fn run() {
                 .map_err(|error| error::AppError::AppDataDir(error.to_string()))?;
 
             let db_state = db::initialize(&app_data_dir)?;
+            let secrets = llm::SecretStore::new();
+            let router = Arc::new(llm::LlmRouter::new(secrets));
+            commands::settings::bootstrap_router(&db_state, &router)?;
+            let ocr_service = ocr::OcrService::new(app_data_dir.join("ocr-models"));
+            let idle_watcher = ocr_service.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut ticker = tokio::time::interval(Duration::from_secs(60));
+                loop {
+                    ticker.tick().await;
+                    idle_watcher.enforce_idle_unload();
+                }
+            });
+            let pii_shield = Arc::new(pii::PiiShield::new(
+                app_data_dir.join("pii-master.key"),
+            ));
             app.manage(db_state);
+            app.manage(commands::settings::LlmState { router });
+            app.manage(commands::ingestion::IngestionState {
+                ocr: ocr_service,
+                pii: pii_shield,
+                app_data_dir,
+            });
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::get_db_health])
+        .invoke_handler(tauri::generate_handler![
+            commands::get_db_health,
+            commands::settings::get_llm_settings,
+            commands::settings::save_provider_config,
+            commands::settings::delete_provider_config,
+            commands::settings::save_api_key,
+            commands::settings::delete_api_key,
+            commands::settings::save_role_routes,
+            commands::settings::set_ai_mode,
+            commands::settings::set_single_key_selection,
+            commands::settings::set_pii_shield_enabled,
+            commands::settings::save_onboarding_state,
+            commands::settings::initialize_workspace_folder,
+            commands::settings::test_provider_connection,
+            commands::ingestion::ingest_document,
+            commands::ingestion::ingest_field_photo,
+            commands::ingestion::index_knowledge_folder,
+            commands::ingestion::run_ocr,
+            commands::ingestion::get_ocr_status,
+            commands::pii::scan_pii,
+            commands::pii::add_manual_pii,
+            commands::pii::remove_pii_token,
+            commands::pii::unmask_pii,
+            commands::pii::get_pii_vault,
+            commands::pii::prepare_outbound_text
+        ])
         .run(tauri::generate_context!());
 
     if let Err(error) = result {

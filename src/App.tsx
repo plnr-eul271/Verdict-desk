@@ -1,17 +1,64 @@
 import { useEffect, useState } from "react";
 import { DocumentText24Regular, ShieldCheckmark24Regular } from "@fluentui/react-icons";
-import { AlertTriangle, CheckCircle2, Database, RefreshCw, Scale } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  RefreshCw,
+  Scale,
+  Settings,
+} from "lucide-react";
 import { getDbHealth } from "./api/bridge";
-import type { DbHealth } from "./types";
+import { DocumentDropzone } from "./components/ingestion/DocumentDropzone";
+import { KnowledgeFolderIndexer } from "./components/ingestion/KnowledgeFolderIndexer";
+import { OnboardingModal } from "./components/onboarding/OnboardingModal";
+import { PiiShieldPanel } from "./components/pii/PiiShieldPanel";
+import { SettingsModal } from "./components/settings/SettingsModal";
+import { useSettingsStore } from "./store/settingsStore";
+import type {
+  AiMode,
+  DbHealth,
+  IngestDocumentResult,
+  PiiMatch,
+  PiiVaultEntry,
+} from "./types";
+
+const EMPTY_MATCHES: PiiMatch[] = [];
+const EMPTY_ENTRIES: PiiVaultEntry[] = [];
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function aiModeLabel(mode: AiMode): string {
+  switch (mode) {
+    case "free_start":
+      return "Free Start";
+    case "single_key":
+      return "Single Key";
+    case "role_matrix":
+      return "Role Matrix";
+    case "offline_demo":
+      return "Offline Demo";
+  }
 }
 
 export default function App() {
   const [health, setHealth] = useState<DbHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [ingestResult, setIngestResult] = useState<IngestDocumentResult | null>(
+    null,
+  );
+  const settings = useSettingsStore((state) => state.settings);
+  const settingsLoading = useSettingsStore((state) => state.loading);
+  const settingsError = useSettingsStore((state) => state.error);
+  const loadSettings = useSettingsStore((state) => state.loadSettings);
+
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
 
   const loadHealth = async () => {
     setLoading(true);
@@ -75,13 +122,33 @@ export default function App() {
               <p className="text-xs text-slate-500">Verdict Desk · Local-first legal workbench</p>
             </div>
           </div>
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
-            Step 1 · Core &amp; SQLite
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
+              {settings
+                ? `AI: ${aiModeLabel(settings.aiMode)}`
+                : settingsLoading
+                  ? "Loading AI settings…"
+                  : "AI: not configured"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <Settings className="h-4 w-4" />
+              Settings
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-6 py-10">
+        {settingsError && (
+          <section className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 shadow-sm">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="break-words">{settingsError}</span>
+          </section>
+        )}
         <section className="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
             <div
@@ -219,7 +286,22 @@ export default function App() {
             </section>
           </div>
         )}
+
+        <div className="mt-8 space-y-6">
+          <DocumentDropzone onDocumentIngested={setIngestResult} />
+          <KnowledgeFolderIndexer />
+          <PiiShieldPanel
+            caseId={ingestResult?.caseId ?? null}
+            initialMaskedText={ingestResult?.markdown ?? ""}
+            initialMatches={ingestResult?.piiMatches ?? EMPTY_MATCHES}
+            initialEntries={ingestResult?.piiEntries ?? EMPTY_ENTRIES}
+            locked={ingestResult?.shieldLocked ?? false}
+          />
+        </div>
       </main>
+
+      {settings && !settings.onboarding.completed && <OnboardingModal />}
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

@@ -13,8 +13,30 @@ pub enum AppError {
     AppDataDir(String),
     #[error("background task failed: {0}")]
     Task(String),
+    #[error("LLM error: {0}")]
+    Llm(String),
+    #[error("settings error: {0}")]
+    Settings(String),
+    #[error("parser error: {0}")]
+    Parser(String),
+    #[error("OCR error: {0}")]
+    Ocr(String),
+    #[error("PII shield error: {0}")]
+    Pii(String),
+    #[error("crypto error: {0}")]
+    Crypto(String),
+    #[error("EXIF error: {0}")]
+    Exif(String),
+    #[error("indexing error: {0}")]
+    Indexing(String),
     #[error("database connection lock was poisoned")]
     LockPoisoned,
+}
+
+impl From<crate::llm::LlmError> for AppError {
+    fn from(error: crate::llm::LlmError) -> Self {
+        AppError::Llm(error.to_string())
+    }
 }
 
 impl Serialize for AppError {

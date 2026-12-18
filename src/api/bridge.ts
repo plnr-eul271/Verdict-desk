@@ -1,5 +1,33 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import type { DbHealth, PipelineProgressEvent } from "../types";
+import type {
+  AiMode,
+  ConnectionTestResult,
+  DbHealth,
+  FieldPhotoResult,
+  IngestDocumentRequest,
+  IngestDocumentResult,
+  IngestFieldPhotoRequest,
+  IngestProgressEvent,
+  IndexFolderRequest,
+  IndexFolderResult,
+  LlmSettings,
+  ManualPiiRequest,
+  OcrStatus,
+  OcrTextResult,
+  OnboardingState,
+  PiiScanRequest,
+  PiiScanResult,
+  PiiVaultEntry,
+  PipelineProgressEvent,
+  ProviderConfig,
+  RemovePiiTokenResult,
+  RoleRouteConfig,
+  RunOcrRequest,
+  TestProviderInput,
+  UnmaskRequest,
+  UnmaskResult,
+  WorkspaceFolderResult,
+} from "../types";
 
 const WEB_API_BASE = (import.meta.env.VITE_WEB_API_BASE ?? "/api").replace(/\/+$/, "");
 
@@ -51,6 +79,171 @@ export async function invokeCommand<T>(
 
 export async function getDbHealth(): Promise<DbHealth> {
   return invokeCommand<DbHealth>("get_db_health");
+}
+
+export async function getLlmSettings(): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("get_llm_settings");
+}
+
+export async function saveProviderConfig(config: ProviderConfig): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("save_provider_config", { config });
+}
+
+export async function deleteProviderConfig(providerId: string): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("delete_provider_config", { providerId });
+}
+
+export async function saveApiKey(
+  providerId: string,
+  apiKey: string,
+): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("save_api_key", { providerId, apiKey });
+}
+
+export async function deleteApiKey(providerId: string): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("delete_api_key", { providerId });
+}
+
+export async function saveRoleRoutes(
+  routes: RoleRouteConfig[],
+): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("save_role_routes", { routes });
+}
+
+export async function setAiMode(mode: AiMode): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("set_ai_mode", { mode });
+}
+
+export async function setSingleKeySelection(
+  providerId: string | null,
+  model: string | null,
+): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("set_single_key_selection", {
+    providerId,
+    model,
+  });
+}
+
+export async function setPiiShieldEnabled(enabled: boolean): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("set_pii_shield_enabled", { enabled });
+}
+
+export async function saveOnboardingState(
+  onboarding: OnboardingState,
+): Promise<LlmSettings> {
+  return invokeCommand<LlmSettings>("save_onboarding_state", { onboarding });
+}
+
+export async function initializeWorkspaceFolder(
+  requestedPath?: string | null,
+): Promise<WorkspaceFolderResult> {
+  return invokeCommand<WorkspaceFolderResult>("initialize_workspace_folder", {
+    requestedPath: requestedPath ?? null,
+  });
+}
+
+export async function testProviderConnection(
+  input: TestProviderInput,
+): Promise<ConnectionTestResult> {
+  return invokeCommand<ConnectionTestResult>("test_provider_connection", {
+    providerId: input.providerId,
+    baseUrl: input.baseUrl ?? null,
+    proxyUrl: input.proxyUrl ?? null,
+    apiKey: input.apiKey ?? null,
+    model: input.model ?? null,
+    providerType: input.providerType ?? null,
+  });
+}
+
+export async function ingestDocument(
+  request: IngestDocumentRequest,
+  onEvent?: (event: IngestProgressEvent) => void,
+): Promise<IngestDocumentResult> {
+  if (isTauri()) {
+    const channel = new Channel<IngestProgressEvent>();
+    if (onEvent) {
+      channel.onmessage = onEvent;
+    }
+    return invoke<IngestDocumentResult>("ingest_document", {
+      request,
+      onEvent: channel,
+    });
+  }
+  return webInvoke<IngestDocumentResult>("ingest_document", { request });
+}
+
+export async function ingestFieldPhoto(
+  request: IngestFieldPhotoRequest,
+  onEvent?: (event: IngestProgressEvent) => void,
+): Promise<FieldPhotoResult> {
+  if (isTauri()) {
+    const channel = new Channel<IngestProgressEvent>();
+    if (onEvent) {
+      channel.onmessage = onEvent;
+    }
+    return invoke<FieldPhotoResult>("ingest_field_photo", {
+      request,
+      onEvent: channel,
+    });
+  }
+  return webInvoke<FieldPhotoResult>("ingest_field_photo", { request });
+}
+
+export async function indexKnowledgeFolder(
+  request: IndexFolderRequest,
+  onEvent?: (event: IngestProgressEvent) => void,
+): Promise<IndexFolderResult> {
+  if (isTauri()) {
+    const channel = new Channel<IngestProgressEvent>();
+    if (onEvent) {
+      channel.onmessage = onEvent;
+    }
+    return invoke<IndexFolderResult>("index_knowledge_folder", {
+      request,
+      onEvent: channel,
+    });
+  }
+  return webInvoke<IndexFolderResult>("index_knowledge_folder", { request });
+}
+
+export async function runOcr(request: RunOcrRequest): Promise<OcrTextResult> {
+  return invokeCommand<OcrTextResult>("run_ocr", { request });
+}
+
+export async function getOcrStatus(): Promise<OcrStatus> {
+  return invokeCommand<OcrStatus>("get_ocr_status");
+}
+
+export async function scanPii(request: PiiScanRequest): Promise<PiiScanResult> {
+  return invokeCommand<PiiScanResult>("scan_pii", { request });
+}
+
+export async function addManualPii(request: ManualPiiRequest): Promise<PiiScanResult> {
+  return invokeCommand<PiiScanResult>("add_manual_pii", { request });
+}
+
+export async function removePiiToken(
+  caseId: string,
+  token: string,
+): Promise<RemovePiiTokenResult> {
+  return invokeCommand<RemovePiiTokenResult>("remove_pii_token", {
+    caseId,
+    token,
+  });
+}
+
+export async function unmaskPii(request: UnmaskRequest): Promise<UnmaskResult> {
+  return invokeCommand<UnmaskResult>("unmask_pii", { request });
+}
+
+export async function getPiiVault(caseId: string): Promise<PiiVaultEntry[]> {
+  return invokeCommand<PiiVaultEntry[]>("get_pii_vault", { caseId });
+}
+
+export async function prepareOutboundText(
+  request: PiiScanRequest,
+): Promise<PiiScanResult> {
+  return invokeCommand<PiiScanResult>("prepare_outbound_text", { request });
 }
 
 export function streamPipelineProgress(
@@ -106,5 +299,28 @@ export function streamPipelineProgress(
 export const bridge = {
   invoke: invokeCommand,
   getDbHealth,
+  getLlmSettings,
+  saveProviderConfig,
+  deleteProviderConfig,
+  saveApiKey,
+  deleteApiKey,
+  saveRoleRoutes,
+  setAiMode,
+  setSingleKeySelection,
+  setPiiShieldEnabled,
+  saveOnboardingState,
+  initializeWorkspaceFolder,
+  testProviderConnection,
+  ingestDocument,
+  ingestFieldPhoto,
+  indexKnowledgeFolder,
+  runOcr,
+  getOcrStatus,
+  scanPii,
+  addManualPii,
+  removePiiToken,
+  unmaskPii,
+  getPiiVault,
+  prepareOutboundText,
   streamPipelineProgress,
 };

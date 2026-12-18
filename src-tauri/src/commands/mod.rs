@@ -1,3 +1,7 @@
+pub mod ingestion;
+pub mod pii;
+pub mod settings;
+
 use tauri::State;
 
 use crate::db::DbState;

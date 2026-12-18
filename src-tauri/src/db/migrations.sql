@@ -199,3 +199,64 @@ AFTER DELETE ON kb_laws_chunks
 BEGIN
     DELETE FROM laws_fts WHERE chunk_id = old.id;
 END;
+
+-- 11. Incremental knowledge base folder index state (Base #1 and Base #2)
+CREATE TABLE IF NOT EXISTS kb_indexed_files (
+    id TEXT PRIMARY KEY,
+    base TEXT NOT NULL,                 -- 'laws' | 'templates'
+    file_path TEXT NOT NULL,
+    relative_path TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    mtime_ms INTEGER NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    doc_ref TEXT,
+    indexed_at TEXT NOT NULL,
+    UNIQUE(base, file_path)
+);
+
+-- FTS5 full-text index for Base #2 reference letters / auto-templates
+CREATE VIRTUAL TABLE IF NOT EXISTS templates_fts USING fts5(
+    template_id UNINDEXED,
+    name,
+    category,
+    trigger_description,
+    example_anonymized_md
+);
+
+CREATE TRIGGER IF NOT EXISTS templates_fts_after_insert
+AFTER INSERT ON kb_templates
+BEGIN
+    INSERT INTO templates_fts(template_id, name, category, trigger_description, example_anonymized_md)
+    VALUES (new.id, new.name, new.category, new.trigger_description, new.example_anonymized_md);
+END;
+
+CREATE TRIGGER IF NOT EXISTS templates_fts_after_update
+AFTER UPDATE ON kb_templates
+BEGIN
+    DELETE FROM templates_fts WHERE template_id = old.id;
+    INSERT INTO templates_fts(template_id, name, category, trigger_description, example_anonymized_md)
+    VALUES (new.id, new.name, new.category, new.trigger_description, new.example_anonymized_md);
+END;
+
+CREATE TRIGGER IF NOT EXISTS templates_fts_after_delete
+AFTER DELETE ON kb_templates
+BEGIN
+    DELETE FROM templates_fts WHERE template_id = old.id;
+END;
+
+-- 12. Cached field-photo thumbnails and automatic geo-links to entity dossiers
+CREATE TABLE IF NOT EXISTS photo_thumbnails (
+    attachment_id TEXT PRIMARY KEY REFERENCES case_attachments(id) ON DELETE CASCADE,
+    thumb_path TEXT NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS photo_geo_links (
+    attachment_id TEXT NOT NULL REFERENCES case_attachments(id) ON DELETE CASCADE,
+    entity_id TEXT NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    distance_m REAL NOT NULL,
+    linked_at TEXT NOT NULL,
+    PRIMARY KEY (attachment_id, entity_id)
+);

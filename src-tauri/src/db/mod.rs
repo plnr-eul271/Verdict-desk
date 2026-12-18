@@ -51,6 +51,32 @@ impl DbState {
             .map_err(|_| AppError::LockPoisoned)
     }
 
+    pub fn get_config(&self, key: &str) -> Result<Option<String>, AppError> {
+        let connection = self.connection()?;
+        let mut statement =
+            connection.prepare("SELECT value_json FROM app_config WHERE key = ?1")?;
+        let mut rows = statement.query([key])?;
+        match rows.next()? {
+            Some(row) => Ok(Some(row.get(0)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn set_config(&self, key: &str, value_json: &str) -> Result<(), AppError> {
+        let connection = self.connection()?;
+        connection.execute(
+            "INSERT INTO app_config (key, value_json) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
+            rusqlite::params![key, value_json],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_config(&self, key: &str) -> Result<(), AppError> {
+        let connection = self.connection()?;
+        connection.execute("DELETE FROM app_config WHERE key = ?1", [key])?;
+        Ok(())
+    }
+
     pub fn health(&self) -> Result<DbHealth, AppError> {
         let connection = self.connection()?;
         let mut tables = Vec::with_capacity(REQUIRED_TABLES.len());
